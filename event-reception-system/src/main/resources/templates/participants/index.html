@@ -1,1 +1,73 @@
-﻿<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>人员管理</title><link rel="stylesheet" href="/css/app.css"></head><body><div class="container"><h1>人员管理</h1><p>这里将实现：参会人员录入、入住天数计算、类别/性别校验。</p><p><a href="/dashboard">返回首页</a></p></div></body></html>
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>人员管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>人员管理</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/events}">活动管理</a>
+            <a th:href="@{/rooms}">房间管理</a>
+        </nav>
+    </header>
+
+    <div th:if="${success}" class="alert success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert error" th:text="${error}"></div>
+
+    <section class="card">
+        <h2>新增人员</h2>
+        <form method="post" th:action="@{/participants}" class="form-grid">
+            <select name="eventId" required>
+                <option value="">选择活动</option>
+                <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
+            </select>
+            <input name="name" placeholder="姓名" required>
+            <select name="gender" required>
+                <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender}"></option>
+            </select>
+            <select name="category" required>
+                <option th:each="category : ${categories}" th:value="${category}" th:text="${category}"></option>
+            </select>
+            <input type="date" name="attendStartDate" required>
+            <input type="date" name="attendEndDate" required>
+            <input name="phone" placeholder="联系电话">
+            <input name="notes" placeholder="备注">
+            <button type="submit">创建人员</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>人员列表</h2>
+        <div th:if="${#lists.isEmpty(participants)}">暂无人员数据</div>
+        <div th:each="participant : ${participants}" class="item-card">
+            <form method="post" th:action="@{|/participants/${participant.id}/update|}" class="form-grid compact">
+                <select name="eventId" required>
+                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == participant.event.id}"></option>
+                </select>
+                <input name="name" th:value="${participant.name}" required>
+                <select name="gender">
+                    <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender}" th:selected="${gender == participant.gender}"></option>
+                </select>
+                <select name="category">
+                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category}" th:selected="${category == participant.category}"></option>
+                </select>
+                <input type="date" name="attendStartDate" th:value="${participant.attendStartDate}" required>
+                <input type="date" name="attendEndDate" th:value="${participant.attendEndDate}" required>
+                <input name="phone" th:value="${participant.phone}">
+                <input name="notes" th:value="${participant.notes}">
+                <div class="inline-meta">入住天数：<strong th:text="${participant.stayNights}"></strong></div>
+                <button type="submit">保存</button>
+            </form>
+            <form method="post" th:action="@{|/participants/${participant.id}/delete|}" onsubmit="return confirm('确认删除该人员？');">
+                <button type="submit" class="danger">删除</button>
+            </form>
+        </div>
+    </section>
+</div>
+</body>
+</html>

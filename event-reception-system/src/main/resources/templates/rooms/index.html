@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>房间管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>房间 / 床位管理</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/events}">活动管理</a>
+            <a th:href="@{/participants}">人员管理</a>
+        </nav>
+    </header>
+
+    <div th:if="${success}" class="alert success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert error" th:text="${error}"></div>
+
+    <section class="card">
+        <h2>新增房间并初始化床位</h2>
+        <form method="post" th:action="@{/rooms}" class="form-grid">
+            <select name="eventId" required>
+                <option value="">选择活动</option>
+                <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
+            </select>
+            <input name="roomNo" placeholder="房号，如 A101" required>
+            <input name="roomName" placeholder="房间名称" required>
+            <input type="number" min="1" name="capacity" placeholder="容量/床位数" required>
+            <select name="category" required>
+                <option th:each="category : ${categories}" th:value="${category}" th:text="${category}"></option>
+            </select>
+            <select name="genderPolicy" required>
+                <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy}"></option>
+            </select>
+            <button type="submit">创建房间</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>房间列表</h2>
+        <div th:if="${#lists.isEmpty(rooms)}">暂无房间数据</div>
+        <div th:each="room : ${rooms}" class="item-card">
+            <form method="post" th:action="@{|/rooms/${room.id}/update|}" class="form-grid compact">
+                <select name="eventId" required>
+                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == room.event.id}"></option>
+                </select>
+                <input name="roomNo" th:value="${room.roomNo}" required>
+                <input name="roomName" th:value="${room.roomName}" required>
+                <input type="number" min="1" name="capacity" th:value="${room.capacity}" required>
+                <select name="category">
+                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category}" th:selected="${category == room.category}"></option>
+                </select>
+                <select name="genderPolicy">
+                    <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy}" th:selected="${policy == room.genderPolicy}"></option>
+                </select>
+                <button type="submit">保存房间</button>
+            </form>
+            <div class="inline-meta">
+                床位：
+                <span th:each="bed : ${bedMap[room.id]}" class="tag" th:text="${bed.bedNo}"></span>
+            </div>
+            <div class="actions">
+                <form method="post" th:action="@{|/rooms/${room.id}/reinit-beds|}">
+                    <input type="hidden" name="capacity" th:value="${room.capacity}">
+                    <button type="submit">按当前容量重建床位</button>
+                </form>
+                <form method="post" th:action="@{|/rooms/${room.id}/delete|}" onsubmit="return confirm('确认删除该房间？');">
+                    <button type="submit" class="danger">删除房间</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

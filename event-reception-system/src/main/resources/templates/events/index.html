@@ -1,1 +1,60 @@
-﻿<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>活动管理</title><link rel="stylesheet" href="/css/app.css"></head><body><div class="container"><h1>活动管理</h1><p>这里将实现：活动列表、新建活动、设置时间范围、房间模板初始化。</p><p><a href="/dashboard">返回首页</a></p></div></body></html>
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>活动管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>活动管理</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/participants}">人员管理</a>
+            <a th:href="@{/rooms}">房间管理</a>
+        </nav>
+    </header>
+
+    <div th:if="${success}" class="alert success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert error" th:text="${error}"></div>
+
+    <section class="card">
+        <h2>新建活动</h2>
+        <form method="post" th:action="@{/events}" class="form-grid">
+            <input name="code" placeholder="活动编码，如 EVT-202603" required>
+            <input name="name" placeholder="活动名称" required>
+            <select name="status" required>
+                <option th:each="status : ${statuses}" th:value="${status}" th:text="${status}"></option>
+            </select>
+            <input type="date" name="startDate" required>
+            <input type="date" name="endDate" required>
+            <input name="description" placeholder="活动说明">
+            <button type="submit">创建活动</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>活动列表</h2>
+        <div th:if="${#lists.isEmpty(events)}">暂无活动数据</div>
+        <div th:each="event : ${events}" class="item-card">
+            <form method="post" th:action="@{|/events/${event.id}/update|}" class="form-grid compact">
+                <input name="code" th:value="${event.code}" required>
+                <input name="name" th:value="${event.name}" required>
+                <select name="status">
+                    <option th:each="status : ${statuses}" th:value="${status}" th:text="${status}" th:selected="${status == event.status}"></option>
+                </select>
+                <input type="date" name="startDate" th:value="${event.startDate}" required>
+                <input type="date" name="endDate" th:value="${event.endDate}" required>
+                <input name="description" th:value="${event.description}">
+                <div class="inline-meta">ID：<strong th:text="${event.id}"></strong></div>
+                <button type="submit">保存</button>
+            </form>
+            <form method="post" th:action="@{|/events/${event.id}/delete|}" onsubmit="return confirm('确认删除该活动？');">
+                <button type="submit" class="danger">删除</button>
+            </form>
+        </div>
+    </section>
+</div>
+</body>
+</html>
