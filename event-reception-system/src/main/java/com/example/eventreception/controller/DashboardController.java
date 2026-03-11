@@ -1,4 +1,4 @@
-﻿package com.example.eventreception.controller;
+package com.example.eventreception.controller;
 
 import com.example.eventreception.service.DashboardService;
 import org.springframework.stereotype.Controller;

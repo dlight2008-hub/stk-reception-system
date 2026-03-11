@@ -1,4 +1,4 @@
-﻿package com.example.eventreception.domain.enums;
+package com.example.eventreception.domain.enums;
 
 public enum ParticipantCategory {
     CATEGORY_A,

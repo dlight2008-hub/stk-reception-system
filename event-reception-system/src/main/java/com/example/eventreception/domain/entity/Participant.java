@@ -1,4 +1,4 @@
-﻿package com.example.eventreception.domain.entity;
+package com.example.eventreception.domain.entity;
 
 import com.example.eventreception.domain.enums.Gender;
 import com.example.eventreception.domain.enums.ParticipantCategory;

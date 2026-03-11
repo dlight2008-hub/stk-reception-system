@@ -1,4 +1,4 @@
-﻿package com.example.eventreception.domain.entity;
+package com.example.eventreception.domain.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;

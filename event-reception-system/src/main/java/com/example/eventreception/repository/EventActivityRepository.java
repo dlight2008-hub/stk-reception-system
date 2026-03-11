@@ -1,4 +1,4 @@
-﻿package com.example.eventreception.repository;
+package com.example.eventreception.repository;
 
 import com.example.eventreception.domain.entity.EventActivity;
 import com.example.eventreception.domain.enums.EventStatus;
