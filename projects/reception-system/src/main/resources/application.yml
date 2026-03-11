@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: reception-system
+  datasource:
+    url: jdbc:mysql://${RECEPTION_DB_HOST:47.80.75.194}:${RECEPTION_DB_PORT:3307}/${RECEPTION_DB_NAME:reception_system}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    username: ${RECEPTION_DB_USERNAME:root}
+    password: ${RECEPTION_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  thymeleaf:
+    cache: false
+server:
+  port: ${SERVER_PORT:8080}
+logging:
+  level:
+    org.springframework.jdbc: info
+    org.hibernate.SQL: info

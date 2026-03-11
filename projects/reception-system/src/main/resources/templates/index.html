@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>活动接待系统</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <h1>活动接待系统 Dashboard</h1>
+    <p class="subtitle">第1阶段骨架已连通：Spring Boot + Thymeleaf + JPA + MySQL</p>
+
+    <div class="cards">
+        <div class="card">
+            <div class="label">当前活动数</div>
+            <div class="value" th:text="${summary.activityCount}">0</div>
+        </div>
+        <div class="card">
+            <div class="label">当前参会人数</div>
+            <div class="value" th:text="${summary.participantCount}">0</div>
+        </div>
+        <div class="card">
+            <div class="label">房间数</div>
+            <div class="value" th:text="${summary.roomCount}">0</div>
+        </div>
+        <div class="card">
+            <div class="label">物资统计占位信息</div>
+            <div class="value" th:text="${summary.materialStatCount}">0</div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
