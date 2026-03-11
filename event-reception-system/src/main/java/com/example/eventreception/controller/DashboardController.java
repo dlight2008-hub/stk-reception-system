@@ -8,6 +8,7 @@ import com.example.eventreception.domain.enums.EventStatus;
 import com.example.eventreception.domain.enums.Gender;
 import com.example.eventreception.domain.enums.ParticipantCategory;
 import com.example.eventreception.domain.enums.RoomGenderPolicy;
+import com.example.eventreception.service.AllocationService;
 import com.example.eventreception.service.DashboardService;
 import com.example.eventreception.service.EventService;
 import com.example.eventreception.service.ParticipantService;
@@ -23,13 +24,16 @@ public class DashboardController {
     private final EventService eventService;
     private final ParticipantService participantService;
     private final RoomService roomService;
+    private final AllocationService allocationService;
 
     public DashboardController(DashboardService dashboardService, EventService eventService,
-                               ParticipantService participantService, RoomService roomService) {
+                               ParticipantService participantService, RoomService roomService,
+                               AllocationService allocationService) {
         this.dashboardService = dashboardService;
         this.eventService = eventService;
         this.participantService = participantService;
         this.roomService = roomService;
+        this.allocationService = allocationService;
     }
 
     @GetMapping({"/", "/dashboard"})
@@ -222,8 +226,33 @@ public class DashboardController {
     }
 
     @GetMapping("/allocations")
-    public String allocations() {
+    public String allocations(Model model) {
+        model.addAttribute("view", allocationService.loadPage());
         return "allocations/index";
+    }
+
+    @PostMapping("/allocations")
+    public String createAllocation(@RequestParam Long participantId,
+                                   @RequestParam Long bedId,
+                                   RedirectAttributes redirectAttributes) {
+        try {
+            allocationService.assign(participantId, bedId);
+            redirectAttributes.addFlashAttribute("success", "住宿分配已创建");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/allocations";
+    }
+
+    @PostMapping("/allocations/{id}/cancel")
+    public String cancelAllocation(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            allocationService.cancel(id);
+            redirectAttributes.addFlashAttribute("success", "住宿分配已取消");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/allocations";
     }
 
     @GetMapping("/materials")

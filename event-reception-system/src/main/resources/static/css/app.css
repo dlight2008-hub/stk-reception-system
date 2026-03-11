@@ -20,4 +20,5 @@ th, td { border-bottom:1px solid #e5e7eb; padding:10px; text-align:left; }
 .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
 .inline-meta { margin-top:8px; color:#4b5563; }
 .tag { display:inline-block; margin:4px 6px 0 0; padding:4px 8px; background:#e0e7ff; color:#3730a3; border-radius:999px; font-size:12px; }
+.tag.occupied-tag { background:#fee2e2; color:#991b1b; }
 @media (max-width: 960px) { .grid, .stats-4, .form-grid, .form-grid.compact { grid-template-columns: 1fr; } nav a { margin-left:0; margin-right:12px; } }

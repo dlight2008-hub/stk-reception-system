@@ -1,1 +1,100 @@
-﻿<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>住宿分配</title><link rel="stylesheet" href="/css/app.css"></head><body><div class="container"><h1>住宿分配</h1><p>这里将实现：房间床位视图、自动/手动分配、不可混住校验。</p><p><a href="/dashboard">返回首页</a></p></div></body></html>
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>住宿分配</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>住宿分配</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/participants}">人员管理</a>
+            <a th:href="@{/rooms}">房间管理</a>
+        </nav>
+    </header>
+
+    <div th:if="${success}" class="alert success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert error" th:text="${error}"></div>
+
+    <section class="card">
+        <h2>手动分配</h2>
+        <form method="post" th:action="@{/allocations}" class="form-grid">
+            <select name="participantId" required>
+                <option value="">选择待分配人员</option>
+                <option th:each="participant : ${view.unassignedParticipants()}"
+                        th:value="${participant.id}"
+                        th:text="${participant.event.name + ' / ' + participant.name + ' / ' + participant.gender + ' / ' + participant.category + ' / ' + participant.attendStartDate + ' ~ ' + participant.attendEndDate}"></option>
+            </select>
+            <select name="bedId" required>
+                <option value="">选择可用床位</option>
+                <th:block th:each="roomBlock : ${view.roomBlocks()}">
+                    <option th:each="bed : ${roomBlock.beds()}" th:if="${bed.available()}"
+                            th:value="${bed.bedId()}"
+                            th:text="${roomBlock.eventName() + ' / ' + roomBlock.roomNo() + ' / ' + roomBlock.genderPolicy() + ' / ' + roomBlock.category() + ' / ' + bed.bedNo()}"></option>
+                </th:block>
+            </select>
+            <button type="submit">提交分配</button>
+        </form>
+        <p class="inline-meta">已内置校验：同活动、同类别、同性别、入住时间不超活动范围、床位时间不冲突。</p>
+    </section>
+
+    <section class="card">
+        <h2>待分配人员</h2>
+        <div th:if="${#lists.isEmpty(view.unassignedParticipants())}">当前没有待分配人员</div>
+        <table th:if="${!#lists.isEmpty(view.unassignedParticipants())}">
+            <thead><tr><th>活动</th><th>姓名</th><th>性别</th><th>类别</th><th>入住区间</th><th>入住天数</th></tr></thead>
+            <tbody>
+            <tr th:each="participant : ${view.unassignedParticipants()}">
+                <td th:text="${participant.event.name}"></td>
+                <td th:text="${participant.name}"></td>
+                <td th:text="${participant.gender}"></td>
+                <td th:text="${participant.category}"></td>
+                <td th:text="${participant.attendStartDate + ' ~ ' + participant.attendEndDate}"></td>
+                <td th:text="${participant.stayNights}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>房间 / 床位视图</h2>
+        <div th:if="${#lists.isEmpty(view.roomBlocks())}">暂无房间数据</div>
+        <div th:each="roomBlock : ${view.roomBlocks()}" class="item-card">
+            <div><strong th:text="${roomBlock.eventName() + ' / ' + roomBlock.roomNo() + ' - ' + roomBlock.roomName()}"></strong></div>
+            <div class="inline-meta" th:text="${'类别：' + roomBlock.category() + '，性别限制：' + roomBlock.genderPolicy() + '，空床：' + roomBlock.availableBeds() + '/' + roomBlock.capacity()}"></div>
+            <div>
+                <span th:each="bed : ${roomBlock.beds()}" class="tag"
+                      th:classappend="${bed.available()} ? '' : ' occupied-tag'"
+                      th:text="${bed.available() ? bed.bedNo() + '（空）' : bed.bedNo() + '（' + bed.occupantName() + '）'}"></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>当前分配记录</h2>
+        <div th:if="${#lists.isEmpty(view.assignments())}">暂无分配记录</div>
+        <table th:if="${!#lists.isEmpty(view.assignments())}">
+            <thead><tr><th>活动</th><th>人员</th><th>房间</th><th>床位</th><th>入住区间</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+            <tr th:each="assignment : ${view.assignments()}">
+                <td th:text="${assignment.event.name}"></td>
+                <td th:text="${assignment.participant.name}"></td>
+                <td th:text="${assignment.room.roomNo + ' / ' + assignment.room.roomName}"></td>
+                <td th:text="${assignment.bed.bedNo}"></td>
+                <td th:text="${assignment.checkInDate + ' ~ ' + assignment.checkOutDate}"></td>
+                <td th:text="${assignment.status}"></td>
+                <td>
+                    <form method="post" th:if="${assignment.status.name() != 'CANCELLED'}" th:action="@{|/allocations/${assignment.id}/cancel|}" onsubmit="return confirm('确认取消该分配？');">
+                        <button type="submit" class="danger">取消</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>
