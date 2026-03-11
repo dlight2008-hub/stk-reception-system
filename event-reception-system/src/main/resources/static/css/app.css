@@ -1,0 +1,8 @@
+﻿body { font-family: "Microsoft YaHei", Arial, sans-serif; background:#f5f7fb; color:#1f2937; margin:0; }
+.container { max-width: 1080px; margin: 0 auto; padding: 24px; }
+header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+nav a { margin-left: 12px; color:#2563eb; text-decoration:none; }
+.grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-bottom:16px; }
+.card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:16px; }
+h1, h2 { margin-top:0; }
+ul { padding-left:20px; }

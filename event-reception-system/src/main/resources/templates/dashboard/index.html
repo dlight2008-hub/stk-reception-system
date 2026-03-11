@@ -1,0 +1,58 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>活动接待系统 MVP</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>活动接待系统</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/events}">活动管理</a>
+            <a th:href="@{/participants}">人员管理</a>
+            <a th:href="@{/allocations}">住宿分配</a>
+            <a th:href="@{/materials}">物资统计</a>
+        </nav>
+    </header>
+
+    <section class="grid">
+        <div class="card">
+            <h2>今日日期</h2>
+            <p th:text="${view.today}">2026-03-11</p>
+        </div>
+        <div class="card">
+            <h2>当前进行中的活动数</h2>
+            <p th:text="${#lists.size(view.ongoingEvents)}">0</p>
+        </div>
+        <div class="card">
+            <h2>当前进行中活动人员总数</h2>
+            <p th:text="${view.currentParticipantCount}">0</p>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>当前进行中的活动</h2>
+        <ul>
+            <li th:if="${#lists.isEmpty(view.ongoingEvents)}">暂无进行中的活动</li>
+            <li th:each="event : ${view.ongoingEvents}">
+                <strong th:text="${event.name}">活动名称</strong>
+                <span th:text="|（${event.startDate} ~ ${event.endDate}）|">日期</span>
+            </li>
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>MVP 导航说明</h2>
+        <ul>
+            <li>活动管理：维护活动、房型、房间、床位初始化规则</li>
+            <li>人员管理：录入参会人员、参会时间、人员类别与性别</li>
+            <li>住宿分配：按活动、类别、性别进行床位分配</li>
+            <li>物资统计：按人员类别与房间配置实时汇总物资需求</li>
+        </ul>
+    </section>
+</div>
+</body>
+</html>
