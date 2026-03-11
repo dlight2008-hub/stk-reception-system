@@ -1,13 +1,31 @@
 package com.example.eventreception.config;
 
-import com.example.eventreception.domain.entity.*;
-import com.example.eventreception.domain.enums.*;
-import com.example.eventreception.repository.*;
+import com.example.eventreception.domain.entity.Bed;
+import com.example.eventreception.domain.entity.EventActivity;
+import com.example.eventreception.domain.entity.MaterialDefinition;
+import com.example.eventreception.domain.entity.Participant;
+import com.example.eventreception.domain.entity.Room;
+import com.example.eventreception.domain.entity.StayAssignment;
+import com.example.eventreception.domain.enums.EventStatus;
+import com.example.eventreception.domain.enums.Gender;
+import com.example.eventreception.domain.enums.MaterialTargetType;
+import com.example.eventreception.domain.enums.OccupancyStatus;
+import com.example.eventreception.domain.enums.ParticipantCategory;
+import com.example.eventreception.domain.enums.RoomGenderPolicy;
+import com.example.eventreception.repository.BedRepository;
+import com.example.eventreception.repository.EventActivityRepository;
+import com.example.eventreception.repository.MaterialDefinitionRepository;
+import com.example.eventreception.repository.ParticipantRepository;
+import com.example.eventreception.repository.RoomRepository;
+import com.example.eventreception.repository.StayAssignmentRepository;
+import com.example.eventreception.service.MaterialService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,7 +37,8 @@ public class SampleDataInitializer {
                                      ParticipantRepository participantRepository,
                                      RoomRepository roomRepository,
                                      BedRepository bedRepository,
-                                     StayAssignmentRepository stayAssignmentRepository) {
+                                     StayAssignmentRepository stayAssignmentRepository,
+                                     MaterialDefinitionRepository materialDefinitionRepository) {
         return args -> {
             if (eventRepository.count() > 0) {
                 return;
@@ -84,6 +103,18 @@ public class SampleDataInitializer {
             a2.setStatus(OccupancyStatus.RESERVED);
 
             stayAssignmentRepository.saveAll(List.of(a1, a2));
+
+            MaterialDefinition m1 = createMaterialDefinition(event1, MaterialService.TARGET_TYPE_PARTICIPANT,
+                    ParticipantCategory.CATEGORY_A.name(), "洗漱包", 1, "套");
+            MaterialDefinition m2 = createMaterialDefinition(event1, MaterialService.TARGET_TYPE_PARTICIPANT,
+                    ParticipantCategory.CATEGORY_B.name(), "欢迎手册", 1, "本");
+            MaterialDefinition m3 = createMaterialDefinition(event1, MaterialService.TARGET_TYPE_ROOM,
+                    ParticipantCategory.CATEGORY_A.name(), "矿泉水", 2, "瓶");
+            MaterialDefinition m4 = createMaterialDefinition(event1, MaterialService.TARGET_TYPE_ROOM,
+                    ParticipantCategory.CATEGORY_B.name(), "欢迎水果", 1, "份");
+            MaterialDefinition m5 = createMaterialDefinition(event2, MaterialTargetType.ROOM,
+                    "B201", "投影延长线", 1, "根");
+            materialDefinitionRepository.saveAll(List.of(m1, m2, m3, m4, m5));
         };
     }
 
@@ -111,8 +142,30 @@ public class SampleDataInitializer {
         return result;
     }
 
-    private Participant createParticipant(EventActivity event, String name, Gender gender, ParticipantCategory category,
-                                          LocalDate start, LocalDate end, String phone, String notes) {
+    private MaterialDefinition createMaterialDefinition(EventActivity event,
+                                                        MaterialTargetType targetType,
+                                                        String targetCode,
+                                                        String materialName,
+                                                        int unitQty,
+                                                        String unit) {
+        MaterialDefinition definition = new MaterialDefinition();
+        definition.setEvent(event);
+        definition.setTargetType(targetType);
+        definition.setTargetCode(targetCode);
+        definition.setMaterialName(materialName);
+        definition.setUnitQty(BigDecimal.valueOf(unitQty));
+        definition.setUnit(unit);
+        return definition;
+    }
+
+    private Participant createParticipant(EventActivity event,
+                                          String name,
+                                          Gender gender,
+                                          ParticipantCategory category,
+                                          LocalDate start,
+                                          LocalDate end,
+                                          String phone,
+                                          String notes) {
         Participant participant = new Participant();
         participant.setEvent(event);
         participant.setName(name);
@@ -120,7 +173,7 @@ public class SampleDataInitializer {
         participant.setCategory(category);
         participant.setAttendStartDate(start);
         participant.setAttendEndDate(end);
-        participant.setStayNights((int) java.time.temporal.ChronoUnit.DAYS.between(start, end));
+        participant.setStayNights((int) ChronoUnit.DAYS.between(start, end));
         participant.setPhone(phone);
         participant.setNotes(notes);
         return participant;

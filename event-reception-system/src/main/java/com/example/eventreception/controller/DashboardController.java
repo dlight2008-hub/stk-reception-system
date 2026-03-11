@@ -1,21 +1,23 @@
 package com.example.eventreception.controller;
 
-import com.example.eventreception.domain.entity.Bed;
-import com.example.eventreception.domain.entity.EventActivity;
-import com.example.eventreception.domain.entity.Participant;
 import com.example.eventreception.domain.entity.Room;
 import com.example.eventreception.domain.enums.EventStatus;
 import com.example.eventreception.domain.enums.Gender;
+import com.example.eventreception.domain.enums.MaterialTargetType;
 import com.example.eventreception.domain.enums.ParticipantCategory;
 import com.example.eventreception.domain.enums.RoomGenderPolicy;
 import com.example.eventreception.service.AllocationService;
 import com.example.eventreception.service.DashboardService;
 import com.example.eventreception.service.EventService;
+import com.example.eventreception.service.MaterialService;
 import com.example.eventreception.service.ParticipantService;
 import com.example.eventreception.service.RoomService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -25,20 +27,26 @@ public class DashboardController {
     private final ParticipantService participantService;
     private final RoomService roomService;
     private final AllocationService allocationService;
+    private final MaterialService materialService;
 
-    public DashboardController(DashboardService dashboardService, EventService eventService,
-                               ParticipantService participantService, RoomService roomService,
-                               AllocationService allocationService) {
+    public DashboardController(DashboardService dashboardService,
+                               EventService eventService,
+                               ParticipantService participantService,
+                               RoomService roomService,
+                               AllocationService allocationService,
+                               MaterialService materialService) {
         this.dashboardService = dashboardService;
         this.eventService = eventService;
         this.participantService = participantService;
         this.roomService = roomService;
         this.allocationService = allocationService;
+        this.materialService = materialService;
     }
 
     @GetMapping({"/", "/dashboard"})
     public String dashboard(Model model) {
         model.addAttribute("view", dashboardService.loadDashboard());
+        model.addAttribute("materialSummaries", materialService.loadSummariesForDashboard());
         return "dashboard/index";
     }
 
@@ -164,7 +172,8 @@ public class DashboardController {
         model.addAttribute("events", eventService.findAll());
         model.addAttribute("categories", ParticipantCategory.values());
         model.addAttribute("policies", RoomGenderPolicy.values());
-        model.addAttribute("bedMap", roomService.findAll().stream().collect(java.util.stream.Collectors.toMap(Room::getId, room -> roomService.findBeds(room.getId()))));
+        model.addAttribute("bedMap", roomService.findAll().stream()
+                .collect(java.util.stream.Collectors.toMap(Room::getId, room -> roomService.findBeds(room.getId()))));
         return "rooms/index";
     }
 
@@ -204,7 +213,9 @@ public class DashboardController {
     }
 
     @PostMapping("/rooms/{id}/reinit-beds")
-    public String reinitBeds(@PathVariable Long id, @RequestParam Integer capacity, RedirectAttributes redirectAttributes) {
+    public String reinitBeds(@PathVariable Long id,
+                             @RequestParam Integer capacity,
+                             RedirectAttributes redirectAttributes) {
         try {
             roomService.reinitBeds(id, capacity);
             redirectAttributes.addFlashAttribute("success", "床位已重新初始化");
@@ -244,6 +255,28 @@ public class DashboardController {
         return "redirect:/allocations";
     }
 
+    @PostMapping("/allocations/auto")
+    public String autoAllocate(RedirectAttributes redirectAttributes) {
+        try {
+            AllocationService.AutoAssignResult result = allocationService.autoAssign();
+            if (result.successCount() == 0 && !result.failures().isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "自动分配未成功: " + result.failures().stream()
+                        .map(failure -> failure.participantName() + "(" + failure.reason() + ")")
+                        .reduce((left, right) -> left + "; " + right)
+                        .orElse("没有可分配床位"));
+            } else {
+                String failureSummary = result.failures().isEmpty() ? "" : "; 未分配 " + result.failures().stream()
+                        .map(failure -> failure.participantName() + "(" + failure.reason() + ")")
+                        .reduce((left, right) -> left + "; " + right)
+                        .orElse("");
+                redirectAttributes.addFlashAttribute("success", "自动分配完成: 成功 " + result.successCount() + " / " + result.totalCount() + failureSummary);
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/allocations";
+    }
+
     @PostMapping("/allocations/{id}/cancel")
     public String cancelAllocation(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -256,7 +289,54 @@ public class DashboardController {
     }
 
     @GetMapping("/materials")
-    public String materials() {
+    public String materials(Model model) {
+        model.addAttribute("view", materialService.loadPage());
         return "materials/index";
+    }
+
+    @PostMapping("/materials")
+    public String createMaterial(@RequestParam Long eventId,
+                                 @RequestParam MaterialTargetType targetType,
+                                 @RequestParam String targetCode,
+                                 @RequestParam String materialName,
+                                 @RequestParam java.math.BigDecimal unitQty,
+                                 @RequestParam String unit,
+                                 RedirectAttributes redirectAttributes) {
+        try {
+            materialService.create(new MaterialService.MaterialDefinitionForm(eventId, targetType, targetCode, materialName, unitQty, unit));
+            redirectAttributes.addFlashAttribute("success", "物资模板已创建");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/materials";
+    }
+
+    @PostMapping("/materials/{id}/update")
+    public String updateMaterial(@PathVariable Long id,
+                                 @RequestParam Long eventId,
+                                 @RequestParam MaterialTargetType targetType,
+                                 @RequestParam String targetCode,
+                                 @RequestParam String materialName,
+                                 @RequestParam java.math.BigDecimal unitQty,
+                                 @RequestParam String unit,
+                                 RedirectAttributes redirectAttributes) {
+        try {
+            materialService.update(id, new MaterialService.MaterialDefinitionForm(eventId, targetType, targetCode, materialName, unitQty, unit));
+            redirectAttributes.addFlashAttribute("success", "物资模板已更新");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/materials";
+    }
+
+    @PostMapping("/materials/{id}/delete")
+    public String deleteMaterial(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            materialService.delete(id);
+            redirectAttributes.addFlashAttribute("success", "物资模板已删除");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/materials";
     }
 }
