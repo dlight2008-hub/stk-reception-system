@@ -17,7 +17,7 @@
 mvn spring-boot:run
 ```
 
-默认访问地址：<http://localhost:8080>
+默认访问地址：<http://localhost:8081>（端口由 `.env` 中的 `SERVER_PORT` 控制）
 
 ## 页面入口
 
