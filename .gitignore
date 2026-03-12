@@ -1,0 +1,4 @@
+# Workspace-local quarantine and runtime noise
+/quarantine/
+/projects/reception-system/app.out
+/projects/reception-system/app.err

@@ -7,6 +7,13 @@ target/
 .env.*
 !.env.example
 
+# Local scratch artifacts
+/DbProbe.java
+/allocations.html
+/dashboard.html
+/materials.html
+/materials-*.html
+
 # OS
 .DS_Store
 Thumbs.db
