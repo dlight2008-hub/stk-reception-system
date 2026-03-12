@@ -38,22 +38,30 @@
             </select>
             <button type="submit">提交分配</button>
         </form>
-        <p class="inline-meta">已内置校验：同活动、同类别、同性别、入住时间不超活动范围、床位时间不冲突。</p>
+        <form method="post" th:action="@{/allocations/auto}" style="margin-top: 12px;">
+            <button type="submit">一键自动分配待分配人员</button>
+        </form>
+        <p class="inline-meta">已内置校验：同活动、同类别、同性别、入住时间不超活动范围、床位时间不冲突。自动分配会按房间当前占用数优先补齐，尽量减少碎片床位。</p>
     </section>
 
     <section class="card">
         <h2>待分配人员</h2>
-        <div th:if="${#lists.isEmpty(view.unassignedParticipants())}">当前没有待分配人员</div>
-        <table th:if="${!#lists.isEmpty(view.unassignedParticipants())}">
-            <thead><tr><th>活动</th><th>姓名</th><th>性别</th><th>类别</th><th>入住区间</th><th>入住天数</th></tr></thead>
+        <div th:if="${#lists.isEmpty(view.autoAssignCandidates())}">当前没有待分配人员</div>
+        <table th:if="${!#lists.isEmpty(view.autoAssignCandidates())}">
+            <thead><tr><th>活动</th><th>姓名</th><th>性别</th><th>类别</th><th>入住区间</th><th>自动分配建议</th></tr></thead>
             <tbody>
-            <tr th:each="participant : ${view.unassignedParticipants()}">
-                <td th:text="${participant.event.name}"></td>
-                <td th:text="${participant.name}"></td>
-                <td th:text="${participant.gender}"></td>
-                <td th:text="${participant.category}"></td>
-                <td th:text="${participant.attendStartDate + ' ~ ' + participant.attendEndDate}"></td>
-                <td th:text="${participant.stayNights}"></td>
+            <tr th:each="candidate : ${view.autoAssignCandidates()}">
+                <td th:text="${candidate.eventName()}"></td>
+                <td th:text="${candidate.participantName()}"></td>
+                <td th:text="${candidate.gender()}"></td>
+                <td th:text="${candidate.category()}"></td>
+                <td th:text="${candidate.checkInDate() + ' ~ ' + candidate.checkOutDate()}"></td>
+                <td>
+                    <span th:if="${candidate.canAssign()}"
+                          th:text="${candidate.suggestedRoomNo() + ' / ' + candidate.suggestedBedNo() + ' / ' + candidate.suggestedGenderPolicy()}"></span>
+                    <span th:if="${!candidate.canAssign()}" class="inline-meta"
+                          th:text="${candidate.note()}"></span>
+                </td>
             </tr>
             </tbody>
         </table>

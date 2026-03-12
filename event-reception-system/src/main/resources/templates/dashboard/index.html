@@ -39,6 +39,10 @@
             <h2>总床位数</h2>
             <p th:text="${view.bedCount}">0</p>
         </div>
+        <div class="card">
+            <h2>物资定义数</h2>
+            <p th:text="${view.materialDefinitionCount}">0</p>
+        </div>
     </section>
 
     <section class="card">
@@ -58,6 +62,34 @@
             <li th:if="${#lists.isEmpty(view.activeEvents)}">暂无活动</li>
             <li th:each="event : ${view.activeEvents}" th:text="|${event.code} - ${event.name}（${event.status}）|"></li>
         </ul>
+    </section>
+
+    <section class="card">
+        <div class="actions" style="justify-content:space-between; align-items:flex-start;">
+            <div>
+                <h2>物资统计联动</h2>
+                <div class="inline-meta">首页直接查看各活动的物资汇总摘要，点击可进入完整定义与统计页。</div>
+            </div>
+            <a th:href="@{/materials}">进入物资统计</a>
+        </div>
+        <div th:if="${#lists.isEmpty(materialSummaries)}">暂无物资统计数据</div>
+        <div th:each="summary : ${materialSummaries}" class="item-card">
+            <div class="actions" style="justify-content:space-between; align-items:flex-start;">
+                <div>
+                    <strong th:text="|${summary.event.code} - ${summary.event.name}|"></strong>
+                    <div class="inline-meta">
+                        定义 <span th:text="${summary.definitionCount}">0</span> 条，
+                        人员 <span th:text="${summary.participantCount}">0</span> 人，
+                        房间 <span th:text="${summary.roomCount}">0</span> 间
+                    </div>
+                </div>
+                <a th:href="@{/materials}">查看详情</a>
+            </div>
+            <div>
+                <span th:if="${#lists.isEmpty(summary.totalStats)}" class="tag">暂无汇总</span>
+                <span th:each="stat : ${summary.totalStats}" class="tag" th:text="|${stat.materialName}: ${stat.totalQty} ${stat.unit}|"></span>
+            </div>
+        </div>
     </section>
 </div>
 </body>

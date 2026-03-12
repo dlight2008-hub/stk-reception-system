@@ -1,1 +1,156 @@
-﻿<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>物资统计</title><link rel="stylesheet" href="/css/app.css"></head><body><div class="container"><h1>物资统计</h1><p>这里将实现：按活动实时统计人员物资与房间物资。</p><p><a href="/dashboard">返回首页</a></p></div></body></html>
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>物资统计</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>物资管理 / 统计</h1>
+        <nav>
+            <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/events}">活动管理</a>
+            <a th:href="@{/participants}">人员管理</a>
+            <a th:href="@{/rooms}">房间管理</a>
+            <a th:href="@{/allocations}">住宿分配</a>
+        </nav>
+    </header>
+
+    <div th:if="${success}" class="alert success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert error" th:text="${error}"></div>
+
+    <section class="grid stats-4">
+        <div class="card"><h2>活动数</h2><p th:text="${#lists.size(view.events)}">0</p></div>
+        <div class="card"><h2>物资定义数</h2><p th:text="${#lists.size(view.definitions)}">0</p></div>
+        <div class="card"><h2>有统计活动数</h2><p th:text="${#lists.size(view.eventViews)}">0</p></div>
+        <div class="card"><h2>统计范围</h2><p>人员 / 房间 / 汇总</p></div>
+    </section>
+
+    <section class="card">
+        <h2>新增物资定义</h2>
+        <form method="post" th:action="@{/materials}" class="form-grid compact">
+            <select name="eventId" required>
+                <option value="">选择活动</option>
+                <option th:each="event : ${view.events}" th:value="${event.id}" th:text="|${event.code} - ${event.name}|"></option>
+            </select>
+            <select name="targetType" required>
+                <option value="">适用对象</option>
+                <option th:each="targetType : ${view.targetTypes}" th:value="${targetType}" th:text="${targetType}"></option>
+            </select>
+            <select name="targetCode" required>
+                <option value="">适用编码/类别</option>
+                <option th:each="category : ${view.categories}" th:value="${category}" th:text="${category}"></option>
+            </select>
+            <input name="materialName" placeholder="物资名称，如 矿泉水" required>
+            <input type="number" step="0.01" min="0.01" name="unitQty" placeholder="单份数量" required>
+            <input name="unit" placeholder="单位，如 瓶 / 份 / 本" required>
+            <button type="submit">创建定义</button>
+        </form>
+        <p class="inline-meta">说明：ROOM 可录入具体房号，例如 B201；PARTICIPANT_CATEGORY / ROOM_CATEGORY 使用类别编码。</p>
+    </section>
+
+    <section class="card">
+        <h2>物资定义列表</h2>
+        <div th:if="${#lists.isEmpty(view.definitions)}">暂无物资定义</div>
+        <div th:each="definition : ${view.definitions}" class="item-card">
+            <form method="post" th:action="@{|/materials/${definition.id}/update|}" class="form-grid compact">
+                <select name="eventId" required>
+                    <option th:each="event : ${view.events}" th:value="${event.id}" th:text="|${event.code} - ${event.name}|" th:selected="${event.id == definition.event.id}"></option>
+                </select>
+                <select name="targetType" required>
+                    <option th:each="targetType : ${view.targetTypes}" th:value="${targetType}" th:text="${targetType}" th:selected="${targetType == definition.targetType}"></option>
+                </select>
+                <input name="targetCode" th:value="${definition.targetCode}" required>
+                <input name="materialName" th:value="${definition.materialName}" required>
+                <input type="number" step="0.01" min="0.01" name="unitQty" th:value="${definition.unitQty}" required>
+                <input name="unit" th:value="${definition.unit}" required>
+                <div class="inline-meta">ID：<strong th:text="${definition.id}"></strong></div>
+                <button type="submit">保存</button>
+            </form>
+            <form method="post" th:action="@{|/materials/${definition.id}/delete|}" onsubmit="return confirm('确认删除该物资定义？');">
+                <button type="submit" class="danger">删除</button>
+            </form>
+        </div>
+    </section>
+
+    <section th:each="eventView : ${view.eventViews}" class="card">
+        <div class="actions" style="justify-content:space-between; align-items:flex-start;">
+            <div>
+                <h2 th:text="|${eventView.event.code} - ${eventView.event.name}|">活动</h2>
+                <div class="inline-meta">
+                    物资定义 <strong th:text="${eventView.definitionCount}">0</strong> 条，
+                    人员 <strong th:text="${eventView.participantCount}">0</strong> 人，
+                    房间 <strong th:text="${eventView.roomCount}">0</strong> 间
+                </div>
+            </div>
+            <a th:href="@{/dashboard}">回首页看板</a>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>人员基数</h3>
+                <div th:if="${#maps.isEmpty(eventView.participantBaseMap)}">暂无人员基数</div>
+                <div th:each="entry : ${eventView.participantBaseMap.entrySet()}" class="tag" th:text="|${entry.key}: ${entry.value} 人|">CATEGORY_A: 0 人</div>
+            </div>
+            <div class="card">
+                <h3>房间基数</h3>
+                <div th:if="${#maps.isEmpty(eventView.roomBaseMap)}">暂无房间基数</div>
+                <div th:each="entry : ${eventView.roomBaseMap.entrySet()}" class="tag" th:text="|${entry.key}: ${entry.value} 间|">CATEGORY_A: 0 间</div>
+            </div>
+            <div class="card">
+                <h3>汇总条目</h3>
+                <div th:if="${#lists.isEmpty(eventView.totalStats)}">暂无汇总</div>
+                <div th:each="stat : ${eventView.totalStats}" class="tag" th:text="|${stat.materialName}: ${stat.totalQty} ${stat.unit}|">矿泉水: 0 瓶</div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>人员物资统计</h3>
+                <table>
+                    <thead><tr><th>物资</th><th>总量</th><th>单位</th></tr></thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(eventView.participantStats)}"><td colspan="3">暂无人员物资定义</td></tr>
+                    <tr th:each="stat : ${eventView.participantStats}">
+                        <td th:text="${stat.materialName}">洗漱包</td>
+                        <td th:text="${stat.totalQty}">0</td>
+                        <td th:text="${stat.unit}">套</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h3>房间物资统计</h3>
+                <table>
+                    <thead><tr><th>物资</th><th>总量</th><th>单位</th></tr></thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(eventView.roomStats)}"><td colspan="3">暂无房间物资定义</td></tr>
+                    <tr th:each="stat : ${eventView.roomStats}">
+                        <td th:text="${stat.materialName}">矿泉水</td>
+                        <td th:text="${stat.totalQty}">0</td>
+                        <td th:text="${stat.unit}">瓶</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h3>活动物资汇总</h3>
+                <table>
+                    <thead><tr><th>物资</th><th>总量</th><th>单位</th></tr></thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(eventView.totalStats)}"><td colspan="3">暂无汇总数据</td></tr>
+                    <tr th:each="stat : ${eventView.totalStats}">
+                        <td th:text="${stat.materialName}">欢迎手册</td>
+                        <td th:text="${stat.totalQty}">0</td>
+                        <td th:text="${stat.unit}">本</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

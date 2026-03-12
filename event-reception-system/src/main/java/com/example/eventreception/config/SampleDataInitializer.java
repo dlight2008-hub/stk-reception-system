@@ -38,9 +38,11 @@ public class SampleDataInitializer {
                                      RoomRepository roomRepository,
                                      BedRepository bedRepository,
                                      StayAssignmentRepository stayAssignmentRepository,
-                                     MaterialDefinitionRepository materialDefinitionRepository) {
+                                     MaterialDefinitionRepository materialDefinitionRepository,
+                                     MaterialService materialService) {
         return args -> {
             if (eventRepository.count() > 0) {
+                backfillMaterialsIfMissing(eventRepository, roomRepository, materialDefinitionRepository, materialService);
                 return;
             }
 
@@ -115,7 +117,51 @@ public class SampleDataInitializer {
             MaterialDefinition m5 = createMaterialDefinition(event2, MaterialTargetType.ROOM,
                     "B201", "投影延长线", 1, "根");
             materialDefinitionRepository.saveAll(List.of(m1, m2, m3, m4, m5));
+            materialService.refreshSnapshots(event1.getId());
+            materialService.refreshSnapshots(event2.getId());
         };
+    }
+
+    private void backfillMaterialsIfMissing(EventActivityRepository eventRepository,
+                                            RoomRepository roomRepository,
+                                            MaterialDefinitionRepository materialDefinitionRepository,
+                                            MaterialService materialService) {
+        if (materialDefinitionRepository.count() > 0) {
+            eventRepository.findAll().forEach(event -> materialService.refreshSnapshots(event.getId()));
+            return;
+        }
+
+        List<EventActivity> events = eventRepository.findAll();
+        if (events.isEmpty()) {
+            return;
+        }
+
+        EventActivity event1 = events.stream().findFirst().orElse(null);
+        EventActivity event2 = events.size() > 1 ? events.get(1) : null;
+        List<MaterialDefinition> definitions = new ArrayList<>();
+        if (event1 != null) {
+            definitions.add(createMaterialDefinition(event1, MaterialService.TARGET_TYPE_PARTICIPANT,
+                    ParticipantCategory.CATEGORY_A.name(), "洗漱包", 1, "套"));
+            definitions.add(createMaterialDefinition(event1, MaterialService.TARGET_TYPE_PARTICIPANT,
+                    ParticipantCategory.CATEGORY_B.name(), "欢迎手册", 1, "本"));
+            definitions.add(createMaterialDefinition(event1, MaterialService.TARGET_TYPE_ROOM,
+                    ParticipantCategory.CATEGORY_A.name(), "矿泉水", 2, "瓶"));
+            definitions.add(createMaterialDefinition(event1, MaterialService.TARGET_TYPE_ROOM,
+                    ParticipantCategory.CATEGORY_B.name(), "欢迎水果", 1, "份"));
+        }
+        if (event2 != null) {
+            String fallbackRoomNo = roomRepository.findAllByOrderByEventIdAscRoomNoAsc().stream()
+                    .filter(room -> room.getEvent().getId().equals(event2.getId()))
+                    .map(Room::getRoomNo)
+                    .findFirst()
+                    .orElse("B201");
+            definitions.add(createMaterialDefinition(event2, MaterialTargetType.ROOM,
+                    fallbackRoomNo, "投影延长线", 1, "根"));
+        }
+        if (!definitions.isEmpty()) {
+            materialDefinitionRepository.saveAll(definitions);
+        }
+        eventRepository.findAll().forEach(event -> materialService.refreshSnapshots(event.getId()));
     }
 
     private Room createRoom(EventActivity event, String roomNo, String roomName, int capacity,
