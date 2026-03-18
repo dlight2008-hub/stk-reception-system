@@ -2,70 +2,226 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>人员管理</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<div class="container">
-    <header>
-        <h1>人员管理</h1>
-        <nav>
+<div class="container page-shell">
+    <header class="page-header">
+        <div class="page-title-wrap">
+            <span class="eyebrow">人员工作台</span>
+            <div>
+                <h1>人员管理</h1>
+                <p class="page-subtitle">统一录入参会人员、入住区间和联系信息，让住宿分配、名单沟通和物资统计都建立在一致的数据基础上。</p>
+            </div>
+        </div>
+        <nav class="tabs">
             <a th:href="@{/dashboard}">首页看板</a>
             <a th:href="@{/events}">活动管理</a>
+            <a th:href="@{/participants}" class="is-active">人员管理</a>
             <a th:href="@{/rooms}">房间管理</a>
+            <a th:href="@{/allocations}">住宿分配</a>
+            <a th:href="@{/materials}">物资统计</a>
         </nav>
     </header>
 
     <div th:if="${success}" class="alert success" th:text="${success}"></div>
     <div th:if="${error}" class="alert error" th:text="${error}"></div>
 
-    <section class="card">
-        <h2>新增人员</h2>
-        <form method="post" th:action="@{/participants}" class="form-grid">
-            <select name="eventId" required>
-                <option value="">选择活动</option>
-                <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
-            </select>
-            <input name="name" placeholder="姓名" required>
-            <select name="gender" required>
-                <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender}"></option>
-            </select>
-            <select name="category" required>
-                <option th:each="category : ${categories}" th:value="${category}" th:text="${category}"></option>
-            </select>
-            <input type="date" name="attendStartDate" required>
-            <input type="date" name="attendEndDate" required>
-            <input name="phone" placeholder="联系电话">
-            <input name="notes" placeholder="备注">
-            <button type="submit">创建人员</button>
-        </form>
+    <section class="hero">
+        <div class="hero-grid">
+            <div>
+                <div class="hero-meta">人员录入工作台</div>
+                <h2>人员信息总览</h2>
+                <p class="hero-description">在这里先把活动归属、性别、类别、入住区间和联系方式补齐。人员页越整齐，后续住宿安排越少人工回查。</p>
+                <div class="hero-actions">
+                    <a th:href="@{/allocations}" class="btn-secondary">去做住宿分配</a>
+                    <a th:href="@{/rooms}" class="btn-secondary">查看房间容量</a>
+                </div>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <div class="kpi-label">已录入人员</div>
+                    <div class="kpi-value" th:text="${#lists.size(participants)}">0</div>
+                    <div class="kpi-note">当前系统中的参会人员总数</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">活动选择</div>
+                    <div class="kpi-value" th:text="${#lists.size(events)}">0</div>
+                    <div class="kpi-note">可挂靠的活动数量</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">类别口径</div>
+                    <div class="kpi-value" th:text="${#lists.size(categories)}">0</div>
+                    <div class="kpi-note">统一住宿与统计规则</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">当前节奏</div>
+                    <div class="kpi-value" th:text="${#lists.isEmpty(participants) ? '待录入' : '可维护'}">可维护</div>
+                    <div class="kpi-note">优先补齐入住日期和联系信息</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="split-layout">
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>新增人员</h2>
+                    <p>一次录完整个接待所需的核心字段，后续分配和沟通更顺畅。</p>
+                </div>
+                <span class="tag info">统一录入</span>
+            </div>
+            <form method="post" th:action="@{/participants}" class="form-grid compact">
+                <select name="eventId" required>
+                    <option value="">选择活动</option>
+                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
+                </select>
+                <input name="name" placeholder="姓名" required>
+                <select name="gender" required>
+                    <option value="">选择性别</option>
+                    <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender.name() == 'MALE' ? '男' : '女'}"></option>
+                </select>
+                <select name="category" required>
+                    <option value="">选择类别</option>
+                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category.name() == 'CATEGORY_A' ? '甲类' : '乙类'}"></option>
+                </select>
+                <input type="date" name="attendStartDate" required>
+                <input type="date" name="attendEndDate" required>
+                <input name="phone" placeholder="联系电话（可选）">
+                <input name="identityCard" placeholder="身份证号（可选）">
+                <input name="notes" placeholder="备注 / 特殊安排（可选）">
+                <button type="submit">创建人员</button>
+            </form>
+            <div class="helper-box mt-16">
+                <h3>录入建议</h3>
+                <ul class="dense-list">
+                    <li>活动归属和入住区间要与实际接待计划一致，否则后续会出现错误匹配。</li>
+                    <li>联系方式建议尽量补齐，现场改房或通知时更方便。</li>
+                    <li>人员页不再单独录入省 / 市 / 区，地区信息以所属活动为准，避免同一活动出现多套口径。</li>
+                    <li>身份证号建议按证件原样录入，系统会用于同活动去重与跨活动冲突校验。</li>
+                    <li>备注里可记录同行、特殊住宿要求或接待提醒。</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>操作说明</h2>
+                    <p>人员页和活动页、房间页保持同一套卡片节奏：概览、录入、列表维护。</p>
+                </div>
+                <span class="tag">工作方式</span>
+            </div>
+            <div class="info-grid">
+                <div class="info-tile accent-soft">
+                    <div class="summary-label">先选活动</div>
+                    <div class="metric-note">避免人员挂错活动，影响后续分配结果。</div>
+                </div>
+                <div class="info-tile">
+                    <div class="summary-label">再补区间</div>
+                    <div class="metric-note">入住起止日期是床位匹配与冲突校验的关键字段。</div>
+                </div>
+                <div class="info-tile warn-soft">
+                    <div class="summary-label">地区跟活动走</div>
+                    <div class="metric-note">人员地区展示统一引用所属活动，减少重复录入和口径漂移。</div>
+                </div>
+            </div>
+            <div class="callout info mt-16">
+                <span th:text="${#lists.isEmpty(events) ? '当前还没有活动可挂靠，建议先去活动管理页创建活动。' : '当前已有活动基础，可继续完善人员资料并衔接住宿分配。'}">说明</span>
+            </div>
+        </section>
     </section>
 
     <section class="card">
-        <h2>人员列表</h2>
-        <div th:if="${#lists.isEmpty(participants)}">暂无人员数据</div>
-        <div th:each="participant : ${participants}" class="item-card">
-            <form method="post" th:action="@{|/participants/${participant.id}/update|}" class="form-grid compact">
-                <select name="eventId" required>
-                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == participant.event.id}"></option>
-                </select>
-                <input name="name" th:value="${participant.name}" required>
-                <select name="gender">
-                    <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender}" th:selected="${gender == participant.gender}"></option>
-                </select>
-                <select name="category">
-                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category}" th:selected="${category == participant.category}"></option>
-                </select>
-                <input type="date" name="attendStartDate" th:value="${participant.attendStartDate}" required>
-                <input type="date" name="attendEndDate" th:value="${participant.attendEndDate}" required>
-                <input name="phone" th:value="${participant.phone}">
-                <input name="notes" th:value="${participant.notes}">
-                <div class="inline-meta">入住天数：<strong th:text="${participant.stayNights}"></strong></div>
-                <button type="submit">保存</button>
-            </form>
-            <form method="post" th:action="@{|/participants/${participant.id}/delete|}" onsubmit="return confirm('确认删除该人员？');">
-                <button type="submit" class="danger">删除</button>
-            </form>
+        <div class="section-head">
+            <div>
+                <h2>人员列表</h2>
+                <p>统一在卡片里查看摘要、编辑信息和删除记录，避免频繁跳转。</p>
+            </div>
+            <span class="tag">人员明细</span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(participants)}" class="empty-state">
+            <strong>暂无人员数据</strong>
+            <div class="empty-copy">先录入参会人员，系统才能继续做住宿分配和物资统计。</div>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(participants)}" class="card-stack">
+            <div th:each="participant : ${participants}" class="item-card">
+                <div class="spread">
+                    <div>
+                        <strong th:text="${participant.name}">姓名</strong>
+                        <div class="inline-meta">
+                            活动：<span th:text="${participant.event.name}">活动</span>
+                            · 性别：<span th:text="${participant.gender.name() == 'MALE' ? '男' : '女'}">男</span>
+                            · 类别：<span th:text="${participant.category.name() == 'CATEGORY_A' ? '甲类' : '乙类'}">甲类</span>
+                        </div>
+                    </div>
+                    <span class="status-pill info">入住天数 <span th:text="${participant.stayNights}"></span></span>
+                </div>
+
+                <div class="metric-strip">
+                    <div class="info-tile">
+                        <div class="summary-label">所属活动</div>
+                        <div class="metric-note" th:text="${participant.event.name}">活动</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">入住开始</div>
+                        <div class="metric-note" th:text="${participant.attendStartDate}">2026-03-15</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">入住结束</div>
+                        <div class="metric-note" th:text="${participant.attendEndDate}">2026-03-16</div>
+                    </div>
+                    <div class="info-tile accent-soft">
+                        <div class="summary-label">联系电话</div>
+                        <div class="metric-note" th:text="${participant.phone != null && !#strings.isEmpty(participant.phone) ? participant.phone : '未填写'}">未填写</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">所属活动地区</div>
+                        <div class="metric-note" th:text="${(participant.event.province == null || #strings.isEmpty(participant.event.province)) && (participant.event.city == null || #strings.isEmpty(participant.event.city)) && (participant.event.county == null || #strings.isEmpty(participant.event.county)) ? '暂未设置地区' : (participant.event.province != null && !#strings.isEmpty(participant.event.province) ? participant.event.province : '未填') + ' / ' + (participant.event.city != null && !#strings.isEmpty(participant.event.city) ? participant.event.city : '未填') + ' / ' + (participant.event.county != null && !#strings.isEmpty(participant.event.county) ? participant.event.county : '未填')}">暂未设置地区</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">身份证号</div>
+                        <div class="metric-note" th:text="${participant.identityCard != null && !#strings.isEmpty(participant.identityCard) ? participant.identityCard : '未填写'}">未填写</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">备注</div>
+                        <div class="metric-note" th:text="${participant.notes != null && !#strings.isEmpty(participant.notes) ? participant.notes : '暂无备注'}">暂无备注</div>
+                    </div>
+                </div>
+
+                <form method="post" th:action="@{|/participants/${participant.id}/update|}" class="form-grid compact">
+                    <select name="eventId" required>
+                        <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == participant.event.id}"></option>
+                    </select>
+                    <input name="name" th:value="${participant.name}" required>
+                    <select name="gender" required>
+                        <option th:each="gender : ${genders}" th:value="${gender}" th:text="${gender.name() == 'MALE' ? '男' : '女'}" th:selected="${gender == participant.gender}"></option>
+                    </select>
+                    <select name="category" required>
+                        <option th:each="category : ${categories}" th:value="${category}" th:text="${category.name() == 'CATEGORY_A' ? '甲类' : '乙类'}" th:selected="${category == participant.category}"></option>
+                    </select>
+                    <input type="date" name="attendStartDate" th:value="${participant.attendStartDate}" required>
+                    <input type="date" name="attendEndDate" th:value="${participant.attendEndDate}" required>
+                    <input name="phone" th:value="${participant.phone}" placeholder="联系电话（可选）">
+                    <input name="identityCard" th:value="${participant.identityCard}" placeholder="身份证号（可选）">
+                    <input name="notes" th:value="${participant.notes}" placeholder="备注 / 特殊安排（可选）">
+                    <button type="submit">保存人员</button>
+                </form>
+
+                <div class="actions">
+                    <span class="definition-id">联系电话：<span th:text="${participant.phone != null && !#strings.isEmpty(participant.phone) ? participant.phone : '未填写'}"></span></span>
+                    <span class="definition-id">所属活动地区：<span th:text="${(participant.event.province == null || #strings.isEmpty(participant.event.province)) && (participant.event.city == null || #strings.isEmpty(participant.event.city)) && (participant.event.county == null || #strings.isEmpty(participant.event.county)) ? '暂未设置地区' : (participant.event.province != null && !#strings.isEmpty(participant.event.province) ? participant.event.province : '未填') + ' / ' + (participant.event.city != null && !#strings.isEmpty(participant.event.city) ? participant.event.city : '未填') + ' / ' + (participant.event.county != null && !#strings.isEmpty(participant.event.county) ? participant.event.county : '未填')}"></span></span>
+                    <span class="definition-id">身份证号：<span th:text="${participant.identityCard != null && !#strings.isEmpty(participant.identityCard) ? participant.identityCard : '未填写'}"></span></span>
+                    <form method="post" th:action="@{|/participants/${participant.id}/delete|}" onsubmit="return confirm('确认删除该人员？');">
+                        <button type="submit" class="danger">删除人员</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </section>
 </div>

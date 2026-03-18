@@ -60,11 +60,10 @@ public class AllocationService {
                 .map(room -> toRoomBlock(room, activeBedAssignments))
                 .toList();
 
-        List<AutoAssignCandidate> autoAssignCandidates = unassignedParticipants.stream()
-                .map(this::buildCandidate)
-                .toList();
+        List<AutoAssignCandidate> autoAssignCandidates = buildAutoAssignCandidates(unassignedParticipants, assignments);
+        AllocationSummary summary = buildSummary(unassignedParticipants, roomBlocks, assignments, autoAssignCandidates);
 
-        return new AllocationPageView(unassignedParticipants, roomBlocks, assignments, autoAssignCandidates);
+        return new AllocationPageView(summary, unassignedParticipants, roomBlocks, assignments, autoAssignCandidates);
     }
 
     public void assign(Long participantId, Long bedId) {
@@ -176,20 +175,57 @@ public class AllocationService {
                         LinkedHashMap::new));
     }
 
-    private AutoAssignCandidate buildCandidate(Participant participant) {
+    private List<AutoAssignCandidate> buildAutoAssignCandidates(List<Participant> unassignedParticipants,
+                                                                List<StayAssignment> assignments) {
         Map<Long, List<Bed>> bedsByRoomId = loadBedsByRoomId();
-        List<StayAssignment> assignments = stayAssignmentRepository.findAllByOrderByEventIdAscRoomIdAscBedIdAscCheckInDateAsc();
+        return unassignedParticipants.stream()
+                .map(participant -> buildCandidate(participant, bedsByRoomId, assignments))
+                .toList();
+    }
+
+    private AutoAssignCandidate buildCandidate(Participant participant, Map<Long, List<Bed>> bedsByRoomId,
+                                               List<StayAssignment> assignments) {
         AutoAssignDecision decision = findBestBed(participant, bedsByRoomId, assignments);
         if (decision.bed() == null) {
             return new AutoAssignCandidate(participant.getId(), participant.getName(), participant.getEvent().getName(),
-                    participant.getCategory().name(), participant.getGender().name(), participant.getAttendStartDate(),
-                    participant.getAttendEndDate(), false, null, null, null, decision.reason());
+                    participant.getCategory().getLabel(), participant.getGender().getLabel(), participant.getAttendStartDate(),
+                    participant.getAttendEndDate(), false, null, null, null, decision.reason(), "需人工处理");
         }
 
+        Room room = decision.bed().getRoom();
+        String note = "建议补入 " + room.getRoomNo() + " / " + decision.bed().getBedNo() + "，优先填满已部分入住房间";
         return new AutoAssignCandidate(participant.getId(), participant.getName(), participant.getEvent().getName(),
-                participant.getCategory().name(), participant.getGender().name(), participant.getAttendStartDate(),
-                participant.getAttendEndDate(), true, decision.bed().getRoom().getRoomNo(),
-                decision.bed().getBedNo(), decision.bed().getRoom().getGenderPolicy().name(), "可自动分配");
+                participant.getCategory().getLabel(), participant.getGender().getLabel(), participant.getAttendStartDate(),
+                participant.getAttendEndDate(), true, room.getRoomNo(), decision.bed().getBedNo(),
+                genderPolicyLabel(room.getGenderPolicy()), note, "可自动分配");
+    }
+
+    private AllocationSummary buildSummary(List<Participant> unassignedParticipants,
+                                           List<RoomBlock> roomBlocks,
+                                           List<StayAssignment> assignments,
+                                           List<AutoAssignCandidate> autoAssignCandidates) {
+        long totalBeds = roomBlocks.stream().mapToLong(RoomBlock::capacity).sum();
+        long availableBeds = roomBlocks.stream().mapToLong(RoomBlock::availableBeds).sum();
+        long activeAssignments = assignments.stream().filter(this::isActive).count();
+        long cancelledAssignments = assignments.stream().filter(assignment -> assignment.getStatus() == OccupancyStatus.CANCELLED).count();
+        long autoAssignableCount = autoAssignCandidates.stream().filter(AutoAssignCandidate::canAssign).count();
+        long manualReviewCount = autoAssignCandidates.size() - autoAssignableCount;
+        String occupancyHint = unassignedParticipants.isEmpty()
+                ? "当前没有待分配人员，可重点关注已分配记录和空床余量。"
+                : "待分配 " + unassignedParticipants.size() + " 人，其中 " + autoAssignableCount + " 人可自动分配，" + manualReviewCount + " 人需人工处理。";
+        String manualHint = unassignedParticipants.isEmpty()
+                ? "当前没有待分配人员，手动分配入口会在出现新待办后恢复可用。"
+                : availableBeds == 0
+                ? "当前没有空床位，需先释放床位或补充房间，再进行手动分配。"
+                : "手动分配适合处理指定房间、特殊时间或自动建议未覆盖的情况。";
+        String autoHint = unassignedParticipants.isEmpty()
+                ? "当前没有待分配人员，无需执行自动分配。"
+                : autoAssignableCount == 0
+                ? "当前没有可直接自动分配的人，建议先查看“需人工处理”的原因。"
+                : "自动分配会优先补齐已部分入住房间，减少碎片空床。";
+        return new AllocationSummary(totalBeds, availableBeds, activeAssignments, cancelledAssignments,
+                unassignedParticipants.size(), autoAssignableCount, manualReviewCount,
+                occupancyHint, manualHint, autoHint);
     }
 
     private AutoAssignDecision findBestBed(Participant participant, Map<Long, List<Bed>> bedsByRoomId,
@@ -208,7 +244,11 @@ public class AllocationService {
                 .filter(room -> matchesGenderPolicy(room.getGenderPolicy(), participant))
                 .flatMap(room -> bedsByRoomId.getOrDefault(room.getId(), List.of()).stream()
                         .filter(bed -> isBedAvailableForParticipant(bed, participant, assignments))
-                        .map(bed -> new BedChoice(bed, occupancyCount(room.getId(), assignments), bed.getSortOrder(), room.getRoomNo())))
+                        .map(bed -> new BedChoice(bed,
+                                occupancyCount(room.getId(), assignments),
+                                bed.getSortOrder(),
+                                room.getRoomNo(),
+                                room.getCapacity())))
                 .sorted(Comparator
                         .comparingInt(BedChoice::occupancyCount).reversed()
                         .thenComparing(BedChoice::roomNo)
@@ -216,7 +256,7 @@ public class AllocationService {
                 .toList();
 
         if (candidates.isEmpty()) {
-            return new AutoAssignDecision(null, "没有符合活动/类别/性别/时间规则的可用床位");
+            return new AutoAssignDecision(null, "没有符合活动 / 类别 / 性别 / 时间规则的可用床位");
         }
         return new AutoAssignDecision(candidates.get(0).bed(), null);
     }
@@ -246,16 +286,36 @@ public class AllocationService {
                             bed.getBedNo(),
                             assignment == null,
                             assignment == null ? null : assignment.getParticipant().getName(),
-                            assignment == null ? null : assignment.getParticipant().getGender().name(),
-                            assignment == null ? null : assignment.getParticipant().getCategory().name(),
+                            assignment == null ? null : assignment.getParticipant().getGender().getLabel(),
+                            assignment == null ? null : assignment.getParticipant().getCategory().getLabel(),
                             assignment == null ? null : assignment.getCheckInDate(),
                             assignment == null ? null : assignment.getCheckOutDate()
                     );
                 })
                 .toList();
         long availableBeds = beds.stream().filter(BedSlot::available).count();
+        long occupiedBeds = room.getCapacity() - availableBeds;
+        String occupancyLabel = occupiedBeds == 0
+                ? "空房"
+                : availableBeds == 0 ? "已满" : "部分入住";
+        String occupancyTone = occupiedBeds == 0
+                ? "idle"
+                : availableBeds == 0 ? "full" : "partial";
+        String occupancyDetail = occupiedBeds == 0
+                ? "当前无人入住，可整间安排。"
+                : availableBeds == 0
+                ? "已无空床位。"
+                : "已入住 " + occupiedBeds + " 床，仍有 " + availableBeds + " 个床位可补位。";
         return new RoomBlock(room.getId(), room.getEvent().getName(), room.getRoomNo(), room.getRoomName(),
-                room.getCategory().name(), room.getGenderPolicy().name(), room.getCapacity(), availableBeds, beds);
+                room.getCategory().getLabel(), genderPolicyLabel(room.getGenderPolicy()), room.getCapacity(), availableBeds,
+                occupiedBeds, occupancyLabel, occupancyTone, occupancyDetail, beds);
+    }
+
+    private String genderPolicyLabel(RoomGenderPolicy policy) {
+        return switch (policy) {
+            case MALE_ONLY -> "男房";
+            case FEMALE_ONLY -> "女房";
+        };
     }
 
     private boolean overlaps(LocalDate start1, LocalDate end1, LocalDate start2, LocalDate end2) {
@@ -264,8 +324,8 @@ public class AllocationService {
 
     private boolean matchesGenderPolicy(RoomGenderPolicy policy, Participant participant) {
         return switch (policy) {
-            case MALE_ONLY -> participant.getGender().name().equals("MALE");
-            case FEMALE_ONLY -> participant.getGender().name().equals("FEMALE");
+            case MALE_ONLY -> participant.getGender() == com.example.eventreception.domain.enums.Gender.MALE;
+            case FEMALE_ONLY -> participant.getGender() == com.example.eventreception.domain.enums.Gender.FEMALE;
         };
     }
 
@@ -277,14 +337,28 @@ public class AllocationService {
         return List.of(OccupancyStatus.RESERVED, OccupancyStatus.CHECKED_IN);
     }
 
-    public record AllocationPageView(List<Participant> unassignedParticipants,
+    public record AllocationPageView(AllocationSummary summary,
+                                     List<Participant> unassignedParticipants,
                                      List<RoomBlock> roomBlocks,
                                      List<StayAssignment> assignments,
                                      List<AutoAssignCandidate> autoAssignCandidates) {
     }
 
+    public record AllocationSummary(long totalBeds,
+                                    long availableBeds,
+                                    long activeAssignments,
+                                    long cancelledAssignments,
+                                    long pendingParticipants,
+                                    long autoAssignableParticipants,
+                                    long manualReviewParticipants,
+                                    String occupancyHint,
+                                    String manualHint,
+                                    String autoHint) {
+    }
+
     public record RoomBlock(Long roomId, String eventName, String roomNo, String roomName, String category,
-                            String genderPolicy, Integer capacity, Long availableBeds, List<BedSlot> beds) {
+                            String genderPolicy, Integer capacity, Long availableBeds, Long occupiedBeds,
+                            String occupancyLabel, String occupancyTone, String occupancyDetail, List<BedSlot> beds) {
     }
 
     public record BedSlot(Long bedId, String bedNo, boolean available, String occupantName, String occupantGender,
@@ -294,7 +368,7 @@ public class AllocationService {
     public record AutoAssignCandidate(Long participantId, String participantName, String eventName, String category,
                                       String gender, LocalDate checkInDate, LocalDate checkOutDate,
                                       boolean canAssign, String suggestedRoomNo, String suggestedBedNo,
-                                      String suggestedGenderPolicy, String note) {
+                                      String suggestedGenderPolicy, String note, String statusLabel) {
     }
 
     public record AutoAssignResult(int totalCount, int successCount, List<AutoAssignFailure> failures) {
@@ -306,6 +380,6 @@ public class AllocationService {
     private record AutoAssignDecision(Bed bed, String reason) {
     }
 
-    private record BedChoice(Bed bed, int occupancyCount, int bedSortOrder, String roomNo) {
+    private record BedChoice(Bed bed, int occupancyCount, int bedSortOrder, String roomNo, int capacity) {
     }
 }

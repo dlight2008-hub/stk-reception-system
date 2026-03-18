@@ -9,4 +9,6 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long> 
     long countByEventId(Long eventId);
 
     List<Participant> findAllByOrderByEventIdAscNameAsc();
+
+    List<Participant> findByIdentityCardOrderByIdAsc(String identityCard);
 }

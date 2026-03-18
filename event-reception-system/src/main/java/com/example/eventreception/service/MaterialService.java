@@ -12,8 +12,10 @@ import com.example.eventreception.repository.MaterialDefinitionRepository;
 import com.example.eventreception.repository.MaterialStatSnapshotRepository;
 import com.example.eventreception.repository.ParticipantRepository;
 import com.example.eventreception.repository.RoomRepository;
-import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -27,6 +29,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class MaterialService {
+    private static final Logger log = LoggerFactory.getLogger(MaterialService.class);
+
     public static final MaterialTargetType TARGET_TYPE_PARTICIPANT = MaterialTargetType.PARTICIPANT_CATEGORY;
     public static final MaterialTargetType TARGET_TYPE_ROOM = MaterialTargetType.ROOM_CATEGORY;
     public static final String SCOPE_PARTICIPANT = "PARTICIPANT";
@@ -103,15 +107,60 @@ public class MaterialService {
         List<EventMaterialView> eventViews = events.stream()
                 .map(this::buildEventMaterialView)
                 .toList();
-        return new MaterialPageView(events, ParticipantCategory.values(), MaterialTargetType.values(), definitions, eventViews);
+        List<EventMaterialView> activeEventViews = eventViews.stream()
+                .filter(view -> view.definitionCount() > 0)
+                .toList();
+        List<EventActivity> eventsWithoutDefinitions = eventViews.stream()
+                .filter(view -> view.definitionCount() == 0)
+                .map(EventMaterialView::event)
+                .toList();
+        long linkedDashboardCount = loadSummariesForDashboard().size();
+        return new MaterialPageView(events, ParticipantCategory.values(), MaterialTargetType.values(), definitions, eventViews,
+                activeEventViews, eventsWithoutDefinitions, activeEventViews.size(), linkedDashboardCount);
     }
 
     public List<EventMaterialSummary> loadSummariesForDashboard() {
-        return eventActivityRepository.findAll().stream()
+        long start = System.currentTimeMillis();
+        List<EventActivity> events = eventActivityRepository.findAll().stream()
                 .sorted(Comparator.comparing(EventActivity::getStartDate).thenComparing(EventActivity::getId))
-                .map(this::buildEventMaterialSummary)
-                .filter(summary -> !summary.totalStats().isEmpty())
                 .toList();
+
+        Map<Long, Integer> definitionCountByEvent = materialDefinitionRepository
+                .findAllByOrderByEventIdAscTargetTypeAscTargetCodeAscMaterialNameAsc().stream()
+                .collect(Collectors.groupingBy(definition -> definition.getEvent().getId(), LinkedHashMap::new, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
+
+        Map<Long, Integer> participantCountByEvent = participantRepository.findAllByOrderByEventIdAscNameAsc().stream()
+                .collect(Collectors.groupingBy(participant -> participant.getEvent().getId(), LinkedHashMap::new, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
+
+        Map<Long, Integer> roomCountByEvent = roomRepository.findAllByOrderByEventIdAscRoomNoAsc().stream()
+                .collect(Collectors.groupingBy(room -> room.getEvent().getId(), LinkedHashMap::new, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
+
+        Map<Long, List<MaterialAggregate>> totalStatsByEvent = materialStatSnapshotRepository
+                .findAllByOrderByEventIdAscStatScopeAscMaterialNameAsc().stream()
+                .filter(snapshot -> SCOPE_TOTAL.equals(snapshot.getStatScope()))
+                .collect(Collectors.groupingBy(snapshot -> snapshot.getEvent().getId(), LinkedHashMap::new, Collectors.mapping(
+                        snapshot -> new MaterialAggregate(snapshot.getMaterialName(), snapshot.getTotalQty(), snapshot.getUnit()),
+                        Collectors.collectingAndThen(Collectors.toList(), list -> list.stream().limit(3).toList())
+                )));
+
+        List<EventMaterialSummary> result = events.stream()
+                .map(event -> new EventMaterialSummary(
+                        event,
+                        definitionCountByEvent.getOrDefault(event.getId(), 0),
+                        participantCountByEvent.getOrDefault(event.getId(), 0),
+                        roomCountByEvent.getOrDefault(event.getId(), 0),
+                        totalStatsByEvent.getOrDefault(event.getId(), List.of())
+                ))
+                .filter(summary -> summary.definitionCount() > 0)
+                .toList();
+        log.info("material dashboard summary total={}ms events={} definitions={} participants={} rooms={} snapshots={}",
+                System.currentTimeMillis() - start,
+                events.size(),
+                definitionCountByEvent.size(),
+                participantCountByEvent.size(),
+                roomCountByEvent.size(),
+                totalStatsByEvent.size());
+        return result;
     }
 
     @Transactional
@@ -152,19 +201,6 @@ public class MaterialService {
 
         return new EventMaterialView(event, definitions, participantBase, roomBase, participantStats, roomStats, totalStats,
                 definitions.size(), participants.size(), rooms.size());
-    }
-
-    private EventMaterialSummary buildEventMaterialSummary(EventActivity event) {
-        List<MaterialAggregate> totalStats = materialStatSnapshotRepository.findByEventIdOrderByStatScopeAscMaterialNameAsc(event.getId()).stream()
-                .filter(snapshot -> SCOPE_TOTAL.equals(snapshot.getStatScope()))
-                .map(snapshot -> new MaterialAggregate(snapshot.getMaterialName(), snapshot.getTotalQty(), snapshot.getUnit()))
-                .limit(3)
-                .toList();
-        return new EventMaterialSummary(event,
-                (int) materialDefinitionRepository.countByEventId(event.getId()),
-                (int) participantRepository.countByEventId(event.getId()),
-                (int) roomRepository.countByEventId(event.getId()),
-                totalStats);
     }
 
     private List<MaterialAggregate> aggregate(List<MaterialDefinition> definitions, MaterialTargetType targetType, Map<String, Long> baseMap) {
@@ -274,6 +310,10 @@ public class MaterialService {
                                    ParticipantCategory[] categories,
                                    MaterialTargetType[] targetTypes,
                                    List<MaterialDefinition> definitions,
-                                   List<EventMaterialView> eventViews) {
+                                   List<EventMaterialView> eventViews,
+                                   List<EventMaterialView> activeEventViews,
+                                   List<EventActivity> eventsWithoutDefinitions,
+                                   long eventCountWithDefinitions,
+                                   long dashboardLinkedEventCount) {
     }
 }

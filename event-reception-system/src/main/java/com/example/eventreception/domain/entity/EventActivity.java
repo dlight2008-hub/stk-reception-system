@@ -32,6 +32,15 @@ public class EventActivity {
     @Column(nullable = false)
     private LocalDate endDate;
 
+    @Column(length = 32)
+    private String province;
+
+    @Column(length = 32)
+    private String city;
+
+    @Column(length = 32)
+    private String county;
+
     @Column(length = 500)
     private String description;
 }

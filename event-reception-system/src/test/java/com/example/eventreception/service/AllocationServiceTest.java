@@ -116,6 +116,45 @@ class AllocationServiceTest {
                 && assignment.getBed().getId().equals(room101Bed2.getId()));
     }
 
+    @Test
+    void loadPage_shouldBuildSummaryAndCandidateStatusForAllocationView() {
+        EventActivity event = saveEvent("EVT-AUTO-3", LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 14));
+        Room room101 = saveRoom(event, "A101", ParticipantCategory.CATEGORY_A, RoomGenderPolicy.MALE_ONLY, 2);
+        Room room102 = saveRoom(event, "A102", ParticipantCategory.CATEGORY_B, RoomGenderPolicy.FEMALE_ONLY, 1);
+        Bed room101Bed1 = saveBed(room101, 1);
+        saveBed(room101, 2);
+        saveBed(room102, 1);
+
+        Participant assigned = saveParticipant(event, "已入住", Gender.MALE, ParticipantCategory.CATEGORY_A,
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 12));
+        Participant autoCandidate = saveParticipant(event, "可自动", Gender.MALE, ParticipantCategory.CATEGORY_A,
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 12));
+        saveParticipant(event, "需人工", Gender.MALE, ParticipantCategory.CATEGORY_B,
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 12));
+        saveAssignment(event, assigned, room101, room101Bed1, OccupancyStatus.CHECKED_IN);
+
+        AllocationService.AllocationPageView view = allocationService.loadPage();
+
+        assertThat(view.summary().pendingParticipants()).isEqualTo(2);
+        assertThat(view.summary().autoAssignableParticipants()).isEqualTo(1);
+        assertThat(view.summary().manualReviewParticipants()).isEqualTo(1);
+        assertThat(view.summary().availableBeds()).isEqualTo(2);
+        assertThat(view.summary().activeAssignments()).isEqualTo(1);
+        assertThat(view.roomBlocks()).anyMatch(room -> room.roomNo().equals("A101")
+                && room.occupancyLabel().equals("部分入住")
+                && room.occupiedBeds().equals(1L)
+                && room.genderPolicy().equals("男房")
+                && room.occupancyDetail().contains("仍有 1 个床位可补位"));
+        assertThat(view.autoAssignCandidates()).anyMatch(candidate -> candidate.participantName().equals("可自动")
+                && candidate.canAssign()
+                && candidate.statusLabel().equals("可自动分配")
+                && candidate.suggestedGenderPolicy().equals("男房")
+                && candidate.note().contains("优先填满已部分入住房间"));
+        assertThat(view.autoAssignCandidates()).anyMatch(candidate -> candidate.participantName().equals("需人工")
+                && !candidate.canAssign()
+                && candidate.statusLabel().equals("需人工处理"));
+    }
+
     private EventActivity saveEvent(String code, LocalDate start, LocalDate end) {
         EventActivity event = new EventActivity();
         event.setCode(code);

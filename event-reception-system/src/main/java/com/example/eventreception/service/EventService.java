@@ -49,9 +49,21 @@ public class EventService {
         event.setStatus(form.status());
         event.setStartDate(form.startDate());
         event.setEndDate(form.endDate());
+        event.setProvince(normalize(form.province()));
+        event.setCity(normalize(form.city()));
+        event.setCounty(normalize(form.county()));
         event.setDescription(form.description());
     }
 
-    public record EventForm(String code, String name, EventStatus status, LocalDate startDate, LocalDate endDate, String description) {
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public record EventForm(String code, String name, EventStatus status, LocalDate startDate, LocalDate endDate,
+                            String province, String city, String county, String description) {
     }
 }

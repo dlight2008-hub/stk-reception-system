@@ -11,7 +11,15 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @Entity
-@Table(name = "participant")
+@Table(
+        name = "participant",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_participant_event_identity_card", columnNames = {"event_id", "identity_card"})
+        },
+        indexes = {
+                @Index(name = "idx_participant_identity_card", columnList = "identity_card")
+        }
+)
 public class Participant {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,6 +51,9 @@ public class Participant {
 
     @Column(length = 32)
     private String phone;
+
+    @Column(name = "identity_card", length = 32)
+    private String identityCard;
 
     @Column(length = 255)
     private String notes;

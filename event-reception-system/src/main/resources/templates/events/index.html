@@ -2,57 +2,207 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>活动管理</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<div class="container">
-    <header>
-        <h1>活动管理</h1>
-        <nav>
+<div class="container page-shell">
+    <header class="page-header">
+        <div class="page-title-wrap">
+            <span class="eyebrow">活动主数据</span>
+            <div>
+                <h1>活动管理</h1>
+                <p class="page-subtitle">统一维护活动主数据，先把编码、时间和状态收清楚，后续人员录入、房间准备与住宿分配才会稳定。</p>
+            </div>
+        </div>
+        <nav class="tabs">
             <a th:href="@{/dashboard}">首页看板</a>
+            <a th:href="@{/events}" class="is-active">活动管理</a>
             <a th:href="@{/participants}">人员管理</a>
             <a th:href="@{/rooms}">房间管理</a>
+            <a th:href="@{/allocations}">住宿分配</a>
+            <a th:href="@{/materials}">物资统计</a>
         </nav>
     </header>
 
     <div th:if="${success}" class="alert success" th:text="${success}"></div>
     <div th:if="${error}" class="alert error" th:text="${error}"></div>
 
-    <section class="card">
-        <h2>新建活动</h2>
-        <form method="post" th:action="@{/events}" class="form-grid">
-            <input name="code" placeholder="活动编码，如 EVT-202603" required>
-            <input name="name" placeholder="活动名称" required>
-            <select name="status" required>
-                <option th:each="status : ${statuses}" th:value="${status}" th:text="${status}"></option>
-            </select>
-            <input type="date" name="startDate" required>
-            <input type="date" name="endDate" required>
-            <input name="description" placeholder="活动说明">
-            <button type="submit">创建活动</button>
-        </form>
+    <section class="hero">
+        <div class="hero-grid">
+            <div>
+                <div class="hero-meta">活动工作台</div>
+                <h2>活动主数据总览</h2>
+                <p class="hero-description">这里先收活动编码、时间区间和状态，再往下衔接人员、房间与物资。活动信息越规范，后面的接待链路越不容易返工。</p>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <div class="kpi-label">已录入活动</div>
+                    <div class="kpi-value" th:text="${#lists.size(events)}">0</div>
+                    <div class="kpi-note">当前系统中的活动总数</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">可选状态</div>
+                    <div class="kpi-value" th:text="${#lists.size(statuses)}">0</div>
+                    <div class="kpi-note">用于统一活动流转口径</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">首要动作</div>
+                    <div class="kpi-value">1</div>
+                    <div class="kpi-note">先补齐编码、日期、状态</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">当前节奏</div>
+                    <div class="kpi-value" th:text="${#lists.isEmpty(events) ? '待建档' : '可维护'}">可维护</div>
+                    <div class="kpi-note">空数据时先建活动，再衔接下游页面</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="split-layout">
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>新建活动</h2>
+                    <p>创建时建议一次补齐编码、名称、状态和日期区间，避免后续再回头修主数据。</p>
+                </div>
+                <span class="tag info">统一录入</span>
+            </div>
+            <form method="post" th:action="@{/events}" class="form-grid compact">
+                <input name="code" placeholder="活动编码，如 EVT-202603" required>
+                <input name="name" placeholder="活动名称" required>
+                <select name="status" required>
+                    <option value="">选择活动状态</option>
+                    <option th:each="status : ${statuses}" th:value="${status}" th:text="${status.label}"></option>
+                </select>
+                <input type="date" name="startDate" required>
+                <input type="date" name="endDate" required>
+                <input name="province" placeholder="省份（可选）">
+                <input name="city" placeholder="城市（可选）">
+                <input name="county" placeholder="区县（可选）">
+                <input name="description" class="form-span-4" placeholder="活动说明 / 备注（可选）">
+                <button type="submit">创建活动</button>
+            </form>
+            <div class="helper-box mt-16">
+                <h3>录入建议</h3>
+                <ul class="dense-list">
+                    <li>活动编码尽量稳定，便于后续报表、对账和现场沟通。</li>
+                    <li>开始和结束日期要与实际接待区间一致，后续住宿安排会依赖这组时间。</li>
+                    <li>省 / 市 / 区建议与实际接待落地城市保持一致，人员页会直接复用这组地区信息。</li>
+                    <li>描述可补充场地、批次或特殊接待说明，方便后续页面引用。</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>操作说明</h2>
+                    <p>三个管理页统一采用“上方录入、下方维护”的节奏，减少跳页和重复判断。</p>
+                </div>
+                <span class="tag">工作方式</span>
+            </div>
+            <div class="info-grid">
+                <div class="info-tile accent-soft">
+                    <div class="summary-label">先建活动</div>
+                    <div class="metric-note">活动是人员、房间和物资的关联锚点。</div>
+                </div>
+                <div class="info-tile">
+                    <div class="summary-label">再补资源</div>
+                    <div class="metric-note">活动建好后再去补人员名单与房间库存更顺手。</div>
+                </div>
+                <div class="info-tile warn-soft">
+                    <div class="summary-label">少改编码</div>
+                    <div class="metric-note">上线后尽量不要频繁改编码，避免沟通口径漂移。</div>
+                </div>
+            </div>
+            <div class="callout info mt-16">
+                <span th:text="${#lists.isEmpty(events) ? '当前还没有活动，建议先创建至少一条活动主数据。' : '当前已具备活动主数据，可继续维护列表并衔接人员、房间页面。'}">说明</span>
+            </div>
+            <div class="badge-stack mt-16">
+                <a th:href="@{/participants}" class="tag">去人员管理</a>
+                <a th:href="@{/rooms}" class="tag">去房间管理</a>
+                <a th:href="@{/materials}" class="tag info">去物资统计</a>
+                <a th:href="@{/allocations}" class="tag warn">去住宿分配</a>
+            </div>
+        </section>
     </section>
 
     <section class="card">
-        <h2>活动列表</h2>
-        <div th:if="${#lists.isEmpty(events)}">暂无活动数据</div>
-        <div th:each="event : ${events}" class="item-card">
-            <form method="post" th:action="@{|/events/${event.id}/update|}" class="form-grid compact">
-                <input name="code" th:value="${event.code}" required>
-                <input name="name" th:value="${event.name}" required>
-                <select name="status">
-                    <option th:each="status : ${statuses}" th:value="${status}" th:text="${status}" th:selected="${status == event.status}"></option>
-                </select>
-                <input type="date" name="startDate" th:value="${event.startDate}" required>
-                <input type="date" name="endDate" th:value="${event.endDate}" required>
-                <input name="description" th:value="${event.description}">
-                <div class="inline-meta">ID：<strong th:text="${event.id}"></strong></div>
-                <button type="submit">保存</button>
-            </form>
-            <form method="post" th:action="@{|/events/${event.id}/delete|}" onsubmit="return confirm('确认删除该活动？');">
-                <button type="submit" class="danger">删除</button>
-            </form>
+        <div class="section-head">
+            <div>
+                <h2>活动列表</h2>
+                <p>统一在卡片内查看概览、编辑字段并执行删除，减少上下文切换。</p>
+            </div>
+            <span class="tag">主数据列表</span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(events)}" class="empty-state">
+            <strong>暂无活动数据</strong>
+            <div class="empty-copy">先创建活动，再继续录入人员、房间和物资规则。</div>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(events)}" class="card-stack">
+            <div th:each="event : ${events}" class="item-card">
+                <div class="spread">
+                    <div>
+                        <strong th:text="|${event.code} - ${event.name}|">活动</strong>
+                        <div class="inline-meta" th:text="${event.description != null && !#strings.isEmpty(event.description) ? event.description : '暂无活动说明'}"></div>
+                    </div>
+                    <span class="status-pill info" th:text="${event.status.label}"></span>
+                </div>
+
+                <div class="metric-strip">
+                    <div class="info-tile">
+                        <div class="summary-label">活动编码</div>
+                        <div class="metric-note" th:text="${event.code}">EVT</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">开始日期</div>
+                        <div class="metric-note" th:text="${event.startDate}">2026-03-15</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">结束日期</div>
+                        <div class="metric-note" th:text="${event.endDate}">2026-03-16</div>
+                    </div>
+                    <div class="info-tile accent-soft">
+                        <div class="summary-label">当前状态</div>
+                        <div class="metric-note" th:text="${event.status.label}">已发布</div>
+                    </div>
+                    <div class="info-tile warn-soft">
+                        <div class="summary-label">活动地区</div>
+                        <div class="metric-note" th:text="${(event.province == null || #strings.isEmpty(event.province)) && (event.city == null || #strings.isEmpty(event.city)) && (event.county == null || #strings.isEmpty(event.county)) ? '暂未设置地区' : (event.province != null && !#strings.isEmpty(event.province) ? event.province : '未填') + ' / ' + (event.city != null && !#strings.isEmpty(event.city) ? event.city : '未填') + ' / ' + (event.county != null && !#strings.isEmpty(event.county) ? event.county : '未填')}">暂未设置地区</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">数据 ID</div>
+                        <div class="metric-note" th:text="${event.id}">1</div>
+                    </div>
+                </div>
+
+                <form method="post" th:action="@{|/events/${event.id}/update|}" class="form-grid compact">
+                    <input name="code" th:value="${event.code}" required>
+                    <input name="name" th:value="${event.name}" required>
+                    <select name="status" required>
+                        <option th:each="status : ${statuses}" th:value="${status}" th:text="${status.label}" th:selected="${status == event.status}"></option>
+                    </select>
+                    <input type="date" name="startDate" th:value="${event.startDate}" required>
+                    <input type="date" name="endDate" th:value="${event.endDate}" required>
+                    <input name="province" th:value="${event.province}" placeholder="省份（可选）">
+                    <input name="city" th:value="${event.city}" placeholder="城市（可选）">
+                    <input name="county" th:value="${event.county}" placeholder="区县（可选）">
+                    <input name="description" class="form-span-4" th:value="${event.description}" placeholder="活动说明 / 备注（可选）">
+                    <button type="submit">保存活动</button>
+                </form>
+
+                <div class="actions">
+                    <span class="definition-id">ID：<span th:text="${event.id}"></span></span>
+                    <form method="post" th:action="@{|/events/${event.id}/delete|}" onsubmit="return confirm('确认删除该活动？');">
+                        <button type="submit" class="danger">删除活动</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </section>
 </div>

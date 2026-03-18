@@ -2,15 +2,22 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>活动接待系统</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<div class="container">
-    <header>
-        <h1>活动接待系统</h1>
-        <nav>
-            <a th:href="@{/dashboard}">首页看板</a>
+<div class="container page-shell">
+    <header class="page-header">
+        <div class="page-title-wrap">
+            <span class="eyebrow">接待总览</span>
+            <div>
+                <h1>活动接待系统</h1>
+                <p class="page-subtitle">把活动进度、住宿压力、床位余量和物资准备放在同一屏里，先判断风险，再决定优先处理哪一块。</p>
+            </div>
+        </div>
+        <nav class="tabs">
+            <a th:href="@{/dashboard}" class="is-active">首页看板</a>
             <a th:href="@{/events}">活动管理</a>
             <a th:href="@{/participants}">人员管理</a>
             <a th:href="@{/rooms}">房间管理</a>
@@ -19,75 +26,233 @@
         </nav>
     </header>
 
+    <section class="hero">
+        <div class="hero-grid">
+            <div>
+                <div class="hero-meta">今日看板 · <span th:text="${view.today}">2026-03-11</span></div>
+                <h2 th:text="${view.focusEvent != null ? view.focusEvent.eventName : '当前暂无进行中的活动'}">当前焦点活动</h2>
+                <p class="hero-description" th:if="${view.focusEvent != null}">
+                    <span th:text="|${view.focusEvent.eventCode} · ${view.focusEvent.startDate} ~ ${view.focusEvent.endDate}|">活动区间</span>
+                    <br>
+                    <span th:text="${view.focusEvent.pendingAssignments > 0
+                        ? '当前仍有 ' + view.focusEvent.pendingAssignments + ' 位参会人员待分配床位，建议优先清住宿。'
+                        : (view.focusEvent.bedCount == 0
+                            ? '当前尚未配置床位，建议先补充住宿资源或明确本活动无需住宿。'
+                            : (view.focusEvent.availableBeds == 0
+                                ? '当前床位已满配，建议重点关注换房、冲突与现场变更。'
+                                : '当前住宿分配基本稳定，可以继续跟进物资准备与接待节奏。'))}">焦点摘要</span>
+                </p>
+                <p class="hero-description" th:if="${view.focusEvent == null}">目前没有进行中的活动，可优先检查即将开始的已发布活动，提前准备房间、床位和物资。</p>
+                <div class="badge-stack mt-16">
+                    <a th:href="@{/allocations}" class="tag warn">去住宿分配</a>
+                    <a th:href="@{/materials}" class="tag info">去物资统计</a>
+                </div>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <div class="kpi-label">进行中活动</div>
+                    <div class="kpi-value" th:text="${#lists.size(view.ongoingEvents)}">0</div>
+                    <div class="kpi-note">当前执行窗口内的活动数</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">待分配床位</div>
+                    <div class="kpi-value" th:text="${view.pendingAssignments}">0</div>
+                    <div class="kpi-note">优先关注需要人工推进的人数</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">可用床位</div>
+                    <div class="kpi-value" th:text="${view.availableBeds}">0</div>
+                    <div class="kpi-note">剩余接待余量</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">整体占用率</div>
+                    <div class="kpi-value" th:text="|${view.occupancyRate}%|">0%</div>
+                    <div class="kpi-note">便于快速判断是否临近满房</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section class="grid stats-4">
-        <div class="card"><h2>活动数</h2><p th:text="${view.eventCount}">0</p></div>
-        <div class="card"><h2>人员数</h2><p th:text="${view.participantCount}">0</p></div>
-        <div class="card"><h2>房间数</h2><p th:text="${view.roomCount}">0</p></div>
-        <div class="card"><h2>已分配床位数</h2><p th:text="${view.assignedBedCount}">0</p></div>
+        <div class="metric-card accent">
+            <div class="summary-label">活动总数</div>
+            <div class="metric-value" th:text="${view.eventCount}">0</div>
+            <div class="metric-note">已录入系统的活动数量</div>
+        </div>
+        <div class="metric-card info">
+            <div class="summary-label">人员总数</div>
+            <div class="metric-value" th:text="${view.participantCount}">0</div>
+            <div class="metric-note">当前参与接待统计的人数</div>
+        </div>
+        <div class="metric-card success">
+            <div class="summary-label">房间总数</div>
+            <div class="metric-value" th:text="${view.roomCount}">0</div>
+            <div class="metric-note">用于住宿安排的房间规模</div>
+        </div>
+        <div class="metric-card warn">
+            <div class="summary-label">已分配床位</div>
+            <div class="metric-value" th:text="${view.assignedBedCount}">0</div>
+            <div class="metric-note">当前已落到具体床位的记录数</div>
+        </div>
     </section>
 
     <section class="grid">
         <div class="card">
-            <h2>今日日期</h2>
-            <p th:text="${view.today}">2026-03-11</p>
-        </div>
-        <div class="card">
-            <h2>进行中的活动数</h2>
-            <p th:text="${#lists.size(view.ongoingEvents)}">0</p>
-        </div>
-        <div class="card">
-            <h2>总床位数</h2>
-            <p th:text="${view.bedCount}">0</p>
-        </div>
-        <div class="card">
-            <h2>物资定义数</h2>
-            <p th:text="${view.materialDefinitionCount}">0</p>
-        </div>
-    </section>
-
-    <section class="card">
-        <h2>进行中的活动</h2>
-        <ul>
-            <li th:if="${#lists.isEmpty(view.ongoingEvents)}">暂无进行中的活动</li>
-            <li th:each="event : ${view.ongoingEvents}">
-                <strong th:text="${event.name}">活动名称</strong>
-                <span th:text="|（${event.startDate} ~ ${event.endDate}）|">日期</span>
-            </li>
-        </ul>
-    </section>
-
-    <section class="card">
-        <h2>已发布/进行中的活动</h2>
-        <ul>
-            <li th:if="${#lists.isEmpty(view.activeEvents)}">暂无活动</li>
-            <li th:each="event : ${view.activeEvents}" th:text="|${event.code} - ${event.name}（${event.status}）|"></li>
-        </ul>
-    </section>
-
-    <section class="card">
-        <div class="actions" style="justify-content:space-between; align-items:flex-start;">
-            <div>
-                <h2>物资统计联动</h2>
-                <div class="inline-meta">首页直接查看各活动的物资汇总摘要，点击可进入完整定义与统计页。</div>
-            </div>
-            <a th:href="@{/materials}">进入物资统计</a>
-        </div>
-        <div th:if="${#lists.isEmpty(materialSummaries)}">暂无物资统计数据</div>
-        <div th:each="summary : ${materialSummaries}" class="item-card">
-            <div class="actions" style="justify-content:space-between; align-items:flex-start;">
+            <div class="section-head">
                 <div>
-                    <strong th:text="|${summary.event.code} - ${summary.event.name}|"></strong>
-                    <div class="inline-meta">
-                        定义 <span th:text="${summary.definitionCount}">0</span> 条，
-                        人员 <span th:text="${summary.participantCount}">0</span> 人，
-                        房间 <span th:text="${summary.roomCount}">0</span> 间
+                    <h2>住宿待办</h2>
+                    <p>快速判断今天是否要先处理住宿分配。</p>
+                </div>
+                <span class="tag warn">重点处理</span>
+            </div>
+            <div class="metric-value" th:text="${view.pendingAssignments}">0</div>
+            <div class="metric-note">基于当前人员数与已分配床位数估算，适合排定当天第一优先级。</div>
+        </div>
+        <div class="card">
+            <div class="section-head">
+                <div>
+                    <h2>床位余量</h2>
+                    <p>辅助判断还有多少接待空间。</p>
+                </div>
+                <span class="tag info">容量视角</span>
+            </div>
+            <div class="metric-value" th:text="${view.availableBeds}">0</div>
+            <div class="metric-note">剩余可用床位 = 总床位 - 已分配床位。</div>
+        </div>
+        <div class="card">
+            <div class="section-head">
+                <div>
+                    <h2>物资定义数</h2>
+                    <p>看保障准备是否完整。</p>
+                </div>
+                <span class="tag">保障维度</span>
+            </div>
+            <div class="metric-value" th:text="${view.materialDefinitionCount}">0</div>
+            <div class="metric-note">当前系统已维护的物资模板数量。</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="section-head">
+            <div>
+                <h2>进行中活动总览</h2>
+                <p>把活动状态、住宿分配进度和床位占用放在一屏内，便于快速判断哪场活动更需要处理。</p>
+            </div>
+            <div class="section-actions">
+                <a th:href="@{/allocations}" class="btn-secondary">去处理住宿分配</a>
+            </div>
+        </div>
+
+        <div th:if="${#lists.isEmpty(view.ongoingEventSummaries)}" class="empty-state">
+            <strong>暂无进行中的活动</strong>
+            <div class="empty-copy">当前看板压力较低，可提前检查已发布活动的房间与物资准备。</div>
+        </div>
+
+        <div th:each="summary : ${view.ongoingEventSummaries}" class="item-card">
+            <div class="spread">
+                <div>
+                    <strong th:text="|${summary.eventCode} - ${summary.eventName}|">活动名称</strong>
+                    <div class="inline-meta" th:text="|${summary.startDate} ~ ${summary.endDate} · ${summary.status}|">活动信息</div>
+                </div>
+                <span class="status-pill" th:classappend="${summary.pendingAssignments > 0 ? ' warn' : ' success'}" th:text="${summary.pendingAssignments > 0 ? '待处理' : '稳定中'}">状态</span>
+            </div>
+
+            <div class="metric-strip">
+                <div class="info-tile">
+                    <div class="summary-label">参会人员</div>
+                    <div class="metric-value" th:text="${summary.participantCount}">0</div>
+                </div>
+                <div class="info-tile">
+                    <div class="summary-label">房间</div>
+                    <div class="metric-value" th:text="${summary.roomCount}">0</div>
+                </div>
+                <div class="info-tile">
+                    <div class="summary-label">床位 / 已占用</div>
+                    <div class="metric-value" th:text="|${summary.assignedBedCount}/${summary.bedCount}|">0/0</div>
+                </div>
+                <div class="info-tile warn-soft">
+                    <div class="summary-label">待分配</div>
+                    <div class="metric-value" th:text="${summary.pendingAssignments}">0</div>
+                </div>
+                <div class="info-tile accent-soft">
+                    <div class="summary-label">占用率</div>
+                    <div class="metric-value" th:text="|${summary.occupancyRate}%|">0%</div>
+                </div>
+            </div>
+
+            <div class="callout" th:classappend="${summary.pendingAssignments > 0 ? ' warn' : ' info'}">
+                <span th:text="${summary.pendingAssignments > 0
+                    ? '仍有 ' + summary.pendingAssignments + ' 位人员未完成住宿分配。'
+                    : (summary.bedCount == 0
+                        ? '当前尚未配置床位，建议先补充住宿资源或明确本活动无需住宿。'
+                        : (summary.availableBeds > 0
+                            ? '当前还有 ' + summary.availableBeds + ' 个床位余量，可承接补录或临时调整。'
+                            : '当前床位已满配，建议重点关注现场变更与换房。'))}">状态提示</span>
+            </div>
+
+            <div class="badge-stack" th:with="materialSummary=${view.materialSummaryMap[summary.eventId]}">
+                <span class="tag" th:if="${materialSummary == null}">暂无物资摘要</span>
+                <th:block th:if="${materialSummary != null}">
+                    <span class="tag">物资定义 <span th:text="${materialSummary.definitionCount}">0</span> 条</span>
+                    <span class="tag">物资覆盖人员 <span th:text="${materialSummary.participantCount}">0</span> 人</span>
+                    <span class="tag" th:each="stat : ${materialSummary.totalStats}" th:text="|${stat.materialName}: ${stat.totalQty} ${stat.unit}|">物资</span>
+                </th:block>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-2">
+        <div class="card">
+            <div class="section-head">
+                <div>
+                    <h2>已发布 / 即将执行的活动</h2>
+                    <p>帮助提前安排接待资源。</p>
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(view.activeEvents)}" class="empty-state">
+                <strong>暂无活动</strong>
+                <div class="empty-copy">可以先创建活动，再逐步补齐人员、房间和物资定义。</div>
+            </div>
+            <div th:if="${!#lists.isEmpty(view.activeEvents)}" class="quick-list">
+                <div th:each="event : ${view.activeEvents}" class="quick-item">
+                    <div>
+                        <strong th:text="|${event.code} - ${event.name}|">活动</strong>
+                        <div class="inline-meta" th:text="|${event.startDate} ~ ${event.endDate}|">时间</div>
+                    </div>
+                    <span class="tag info" th:text="${event.status.label}">状态</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-head">
+                <div>
+                    <h2>物资统计联动</h2>
+                    <p>首页直接查看各活动的物资汇总摘要，减少在页面间来回跳转。</p>
+                </div>
+                <div class="section-actions">
+                    <a th:href="@{/materials}" class="btn-secondary">进入物资统计</a>
+                </div>
+            </div>
+
+            <div th:if="${#lists.isEmpty(view.materialSummaryMap.values())}" class="empty-state">
+                <strong>暂无物资统计数据</strong>
+                <div class="empty-copy">可先在物资统计页补充定义，系统会自动生成活动汇总。</div>
+            </div>
+
+            <div th:each="summary : ${view.materialSummaryMap.values()}" class="item-card dashboard-material-card">
+                <div class="dashboard-material-head">
+                    <strong th:text="|${summary.event.code} - ${summary.event.name}|">活动</strong>
+                    <div class="dashboard-material-meta">
+                        <span>定义 <strong th:text="${summary.definitionCount}">0</strong> 条</span>
+                        <span>人员 <strong th:text="${summary.participantCount}">0</strong> 人</span>
+                        <span>房间 <strong th:text="${summary.roomCount}">0</strong> 间</span>
                     </div>
                 </div>
-                <a th:href="@{/materials}">查看详情</a>
-            </div>
-            <div>
-                <span th:if="${#lists.isEmpty(summary.totalStats)}" class="tag">暂无汇总</span>
-                <span th:each="stat : ${summary.totalStats}" class="tag" th:text="|${stat.materialName}: ${stat.totalQty} ${stat.unit}|"></span>
+                <div class="badge-stack dashboard-material-stats">
+                    <span th:if="${#lists.isEmpty(summary.totalStats)}" class="tag">暂无汇总</span>
+                    <span th:each="stat : ${summary.totalStats}" class="tag" th:text="|${stat.materialName}: ${stat.totalQty} ${stat.unit}|"></span>
+                </div>
             </div>
         </div>
     </section>

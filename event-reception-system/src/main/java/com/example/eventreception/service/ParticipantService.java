@@ -52,6 +52,8 @@ public class ParticipantService {
         }
         EventActivity event = eventActivityRepository.findById(form.eventId())
                 .orElseThrow(() -> new IllegalArgumentException("活动不存在: " + form.eventId()));
+        String normalizedIdentityCard = normalize(form.identityCard());
+        validateIdentityCardConflict(participant.getId(), event, normalizedIdentityCard);
         participant.setEvent(event);
         participant.setName(form.name());
         participant.setGender(form.gender());
@@ -60,10 +62,43 @@ public class ParticipantService {
         participant.setAttendEndDate(form.attendEndDate());
         participant.setStayNights((int) ChronoUnit.DAYS.between(form.attendStartDate(), form.attendEndDate()));
         participant.setPhone(form.phone());
+        participant.setIdentityCard(normalizedIdentityCard);
         participant.setNotes(form.notes());
     }
 
+    private void validateIdentityCardConflict(Long currentParticipantId, EventActivity targetEvent, String identityCard) {
+        if (identityCard == null) {
+            return;
+        }
+        List<Participant> candidates = participantRepository.findByIdentityCardOrderByIdAsc(identityCard);
+        for (Participant candidate : candidates) {
+            if (currentParticipantId != null && currentParticipantId.equals(candidate.getId())) {
+                continue;
+            }
+            if (candidate.getEvent().getId().equals(targetEvent.getId())) {
+                throw new IllegalArgumentException("同一活动内身份证号不能重复：" + identityCard);
+            }
+            if (isOverlap(candidate.getEvent().getStartDate(), candidate.getEvent().getEndDate(),
+                    targetEvent.getStartDate(), targetEvent.getEndDate())) {
+                throw new IllegalArgumentException("身份证号已在时间重叠的其他活动中使用：" + identityCard);
+            }
+        }
+    }
+
+    private boolean isOverlap(LocalDate start1, LocalDate end1, LocalDate start2, LocalDate end2) {
+        return !start1.isAfter(end2) && !start2.isAfter(end1);
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public record ParticipantForm(Long eventId, String name, Gender gender, ParticipantCategory category,
-                                  LocalDate attendStartDate, LocalDate attendEndDate, String phone, String notes) {
+                                  LocalDate attendStartDate, LocalDate attendEndDate, String phone,
+                                  String identityCard, String notes) {
     }
 }

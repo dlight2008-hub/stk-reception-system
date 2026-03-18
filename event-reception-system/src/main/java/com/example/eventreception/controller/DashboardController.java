@@ -12,6 +12,8 @@ import com.example.eventreception.service.EventService;
 import com.example.eventreception.service.MaterialService;
 import com.example.eventreception.service.ParticipantService;
 import com.example.eventreception.service.RoomService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +24,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class DashboardController {
+    private static final Logger log = LoggerFactory.getLogger(DashboardController.class);
+
     private final DashboardService dashboardService;
     private final EventService eventService;
     private final ParticipantService participantService;
@@ -45,8 +49,9 @@ public class DashboardController {
 
     @GetMapping({"/", "/dashboard"})
     public String dashboard(Model model) {
+        long start = System.currentTimeMillis();
         model.addAttribute("view", dashboardService.loadDashboard());
-        model.addAttribute("materialSummaries", materialService.loadSummariesForDashboard());
+        log.info("dashboard controller total={}ms", System.currentTimeMillis() - start);
         return "dashboard/index";
     }
 
@@ -63,11 +68,15 @@ public class DashboardController {
                               @RequestParam EventStatus status,
                               @RequestParam String startDate,
                               @RequestParam String endDate,
+                              @RequestParam(required = false) String province,
+                              @RequestParam(required = false) String city,
+                              @RequestParam(required = false) String county,
                               @RequestParam(required = false) String description,
                               RedirectAttributes redirectAttributes) {
         try {
             eventService.create(new EventService.EventForm(code, name, status,
-                    java.time.LocalDate.parse(startDate), java.time.LocalDate.parse(endDate), description));
+                    java.time.LocalDate.parse(startDate), java.time.LocalDate.parse(endDate),
+                    province, city, county, description));
             redirectAttributes.addFlashAttribute("success", "活动已创建");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -82,11 +91,15 @@ public class DashboardController {
                               @RequestParam EventStatus status,
                               @RequestParam String startDate,
                               @RequestParam String endDate,
+                              @RequestParam(required = false) String province,
+                              @RequestParam(required = false) String city,
+                              @RequestParam(required = false) String county,
                               @RequestParam(required = false) String description,
                               RedirectAttributes redirectAttributes) {
         try {
             eventService.update(id, new EventService.EventForm(code, name, status,
-                    java.time.LocalDate.parse(startDate), java.time.LocalDate.parse(endDate), description));
+                    java.time.LocalDate.parse(startDate), java.time.LocalDate.parse(endDate),
+                    province, city, county, description));
             redirectAttributes.addFlashAttribute("success", "活动已更新");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -122,11 +135,13 @@ public class DashboardController {
                                     @RequestParam String attendStartDate,
                                     @RequestParam String attendEndDate,
                                     @RequestParam(required = false) String phone,
+                                    @RequestParam(required = false) String identityCard,
                                     @RequestParam(required = false) String notes,
                                     RedirectAttributes redirectAttributes) {
         try {
             participantService.create(new ParticipantService.ParticipantForm(eventId, name, gender, category,
-                    java.time.LocalDate.parse(attendStartDate), java.time.LocalDate.parse(attendEndDate), phone, notes));
+                    java.time.LocalDate.parse(attendStartDate), java.time.LocalDate.parse(attendEndDate), phone,
+                    identityCard, notes));
             redirectAttributes.addFlashAttribute("success", "人员已创建");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -143,11 +158,13 @@ public class DashboardController {
                                     @RequestParam String attendStartDate,
                                     @RequestParam String attendEndDate,
                                     @RequestParam(required = false) String phone,
+                                    @RequestParam(required = false) String identityCard,
                                     @RequestParam(required = false) String notes,
                                     RedirectAttributes redirectAttributes) {
         try {
             participantService.update(id, new ParticipantService.ParticipantForm(eventId, name, gender, category,
-                    java.time.LocalDate.parse(attendStartDate), java.time.LocalDate.parse(attendEndDate), phone, notes));
+                    java.time.LocalDate.parse(attendStartDate), java.time.LocalDate.parse(attendEndDate), phone,
+                    identityCard, notes));
             redirectAttributes.addFlashAttribute("success", "人员已更新");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -248,7 +265,7 @@ public class DashboardController {
                                    RedirectAttributes redirectAttributes) {
         try {
             allocationService.assign(participantId, bedId);
-            redirectAttributes.addFlashAttribute("success", "住宿分配已创建");
+            redirectAttributes.addFlashAttribute("success", "住宿分配已创建，可在下方“当前分配记录”中复核结果");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
         }
@@ -260,16 +277,16 @@ public class DashboardController {
         try {
             AllocationService.AutoAssignResult result = allocationService.autoAssign();
             if (result.successCount() == 0 && !result.failures().isEmpty()) {
-                redirectAttributes.addFlashAttribute("error", "自动分配未成功: " + result.failures().stream()
-                        .map(failure -> failure.participantName() + "(" + failure.reason() + ")")
-                        .reduce((left, right) -> left + "; " + right)
+                redirectAttributes.addFlashAttribute("error", "自动分配未成功：本次 0 / " + result.totalCount() + "，未分配原因：" + result.failures().stream()
+                        .map(failure -> failure.participantName() + "（" + failure.reason() + "）")
+                        .reduce((left, right) -> left + "；" + right)
                         .orElse("没有可分配床位"));
             } else {
-                String failureSummary = result.failures().isEmpty() ? "" : "; 未分配 " + result.failures().stream()
-                        .map(failure -> failure.participantName() + "(" + failure.reason() + ")")
-                        .reduce((left, right) -> left + "; " + right)
+                String failureSummary = result.failures().isEmpty() ? "" : "；仍需人工处理：" + result.failures().stream()
+                        .map(failure -> failure.participantName() + "（" + failure.reason() + "）")
+                        .reduce((left, right) -> left + "；" + right)
                         .orElse("");
-                redirectAttributes.addFlashAttribute("success", "自动分配完成: 成功 " + result.successCount() + " / " + result.totalCount() + failureSummary);
+                redirectAttributes.addFlashAttribute("success", "自动分配完成：成功 " + result.successCount() + " / " + result.totalCount() + failureSummary);
             }
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());

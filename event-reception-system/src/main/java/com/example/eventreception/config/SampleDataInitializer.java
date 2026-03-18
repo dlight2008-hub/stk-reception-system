@@ -52,6 +52,9 @@ public class SampleDataInitializer {
             event1.setStatus(EventStatus.IN_PROGRESS);
             event1.setStartDate(LocalDate.now().minusDays(1));
             event1.setEndDate(LocalDate.now().plusDays(2));
+            event1.setProvince("广东省");
+            event1.setCity("广州市");
+            event1.setCounty("天河区");
             event1.setDescription("用于演示活动、人员、房间与床位管理流程");
 
             EventActivity event2 = new EventActivity();
@@ -60,6 +63,9 @@ public class SampleDataInitializer {
             event2.setStatus(EventStatus.PUBLISHED);
             event2.setStartDate(LocalDate.now().plusDays(20));
             event2.setEndDate(LocalDate.now().plusDays(24));
+            event2.setProvince("浙江省");
+            event2.setCity("杭州市");
+            event2.setCounty("西湖区");
             event2.setDescription("第二个样例活动");
 
             eventRepository.saveAll(List.of(event1, event2));
@@ -76,11 +82,11 @@ public class SampleDataInitializer {
             bedRepository.saveAll(beds);
 
             Participant p1 = createParticipant(event1, "张三", Gender.MALE, ParticipantCategory.CATEGORY_A,
-                    LocalDate.now().minusDays(1), LocalDate.now().plusDays(1), "13800000001", "首批到达");
+                    LocalDate.now().minusDays(1), LocalDate.now().plusDays(1), "13800000001", "440101199001010011", "首批到达");
             Participant p2 = createParticipant(event1, "李四", Gender.FEMALE, ParticipantCategory.CATEGORY_B,
-                    LocalDate.now(), LocalDate.now().plusDays(2), "13800000002", "需要安静房间");
+                    LocalDate.now(), LocalDate.now().plusDays(2), "13800000002", "440101199202020022", "需要安静房间");
             Participant p3 = createParticipant(event2, "王五", Gender.MALE, ParticipantCategory.CATEGORY_A,
-                    LocalDate.now().plusDays(20), LocalDate.now().plusDays(23), "13800000003", "培训讲师");
+                    LocalDate.now().plusDays(20), LocalDate.now().plusDays(23), "13800000003", "330106199303030033", "培训讲师");
             participantRepository.saveAll(List.of(p1, p2, p3));
 
             List<Bed> room1Beds = bedRepository.findByRoomIdOrderBySortOrderAsc(room1.getId());
@@ -211,6 +217,7 @@ public class SampleDataInitializer {
                                           LocalDate start,
                                           LocalDate end,
                                           String phone,
+                                          String identityCard,
                                           String notes) {
         Participant participant = new Participant();
         participant.setEvent(event);
@@ -221,6 +228,7 @@ public class SampleDataInitializer {
         participant.setAttendEndDate(end);
         participant.setStayNights((int) ChronoUnit.DAYS.between(start, end));
         participant.setPhone(phone);
+        participant.setIdentityCard(identityCard);
         participant.setNotes(notes);
         return participant;
     }

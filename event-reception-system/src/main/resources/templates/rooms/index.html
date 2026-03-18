@@ -2,74 +2,238 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>房间管理</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<div class="container">
-    <header>
-        <h1>房间 / 床位管理</h1>
-        <nav>
+<div class="container page-shell">
+    <header class="page-header">
+        <div class="page-title-wrap">
+            <span class="eyebrow">房间资源</span>
+            <div>
+                <h1>房间 / 床位管理</h1>
+                <p class="page-subtitle">统一维护房间容量、类别、性别策略与床位清单，让住宿分配页能直接理解每个房间到底能接什么人、还剩多少资源。</p>
+            </div>
+        </div>
+        <nav class="tabs">
             <a th:href="@{/dashboard}">首页看板</a>
             <a th:href="@{/events}">活动管理</a>
             <a th:href="@{/participants}">人员管理</a>
+            <a th:href="@{/rooms}" class="is-active">房间管理</a>
+            <a th:href="@{/allocations}">住宿分配</a>
+            <a th:href="@{/materials}">物资统计</a>
         </nav>
     </header>
 
     <div th:if="${success}" class="alert success" th:text="${success}"></div>
     <div th:if="${error}" class="alert error" th:text="${error}"></div>
 
-    <section class="card">
-        <h2>新增房间并初始化床位</h2>
-        <form method="post" th:action="@{/rooms}" class="form-grid">
-            <select name="eventId" required>
-                <option value="">选择活动</option>
-                <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
-            </select>
-            <input name="roomNo" placeholder="房号，如 A101" required>
-            <input name="roomName" placeholder="房间名称" required>
-            <input type="number" min="1" name="capacity" placeholder="容量/床位数" required>
-            <select name="category" required>
-                <option th:each="category : ${categories}" th:value="${category}" th:text="${category}"></option>
-            </select>
-            <select name="genderPolicy" required>
-                <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy}"></option>
-            </select>
-            <button type="submit">创建房间</button>
-        </form>
+    <section class="hero">
+        <div class="hero-grid">
+            <div>
+                <div class="hero-meta">房间工作台</div>
+                <h2>房间与床位总览</h2>
+                <p class="hero-description">这里既管房间基础信息，也管床位清单。建议先把活动归属、容量、类别和性别策略定清楚，再用床位列表确认配置是否完整。</p>
+                <div class="hero-actions">
+                    <a th:href="@{/allocations}" class="btn-secondary">去看住宿分配</a>
+                    <a th:href="@{/participants}" class="btn-secondary">回到人员管理</a>
+                </div>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <div class="kpi-label">房间总数</div>
+                    <div class="kpi-value" th:text="${#lists.size(rooms)}">0</div>
+                    <div class="kpi-note">当前可用于接待的房间数量</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">活动选择</div>
+                    <div class="kpi-value" th:text="${#lists.size(events)}">0</div>
+                    <div class="kpi-note">可挂靠的活动数量</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">类别口径</div>
+                    <div class="kpi-value" th:text="${#lists.size(categories)}">0</div>
+                    <div class="kpi-note">用于匹配房间类别策略</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="kpi-label">性别策略</div>
+                    <div class="kpi-value" th:text="${#lists.size(policies)}">0</div>
+                    <div class="kpi-note">统一房间接待边界</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="split-layout">
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>新增房间并初始化床位</h2>
+                    <p>创建房间时同步生成床位，后续分配就能直接引用床位池，不用再额外补录。</p>
+                </div>
+                <span class="tag info">统一录入</span>
+            </div>
+            <form method="post" th:action="@{/rooms}" class="form-grid compact">
+                <select name="eventId" required>
+                    <option value="">选择活动</option>
+                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}"></option>
+                </select>
+                <input name="roomNo" placeholder="房号，如 A101" required>
+                <input name="roomName" placeholder="房间名称" required>
+                <input type="number" min="1" name="capacity" placeholder="容量 / 床位数" required>
+                <select name="category" required>
+                    <option value="">选择类别</option>
+                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category.label}"></option>
+                </select>
+                <select name="genderPolicy" required>
+                    <option value="">选择性别策略</option>
+                    <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy.label}"></option>
+                </select>
+                <button type="submit">创建房间</button>
+            </form>
+            <div class="helper-box mt-16">
+                <h3>录入建议</h3>
+                <ul class="dense-list">
+                    <li>容量应与实际床位数一致，创建后系统会按容量初始化床位。</li>
+                    <li>类别和性别策略要与现场使用规则一致，避免自动分配时出现误匹配。</li>
+                    <li>如果房间改了容量，记得同步重建床位，保持库存清晰。</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2>房间信息怎么看</h2>
+                    <p>这个页面重点把“房间边界”和“床位明细”放在同一卡片里，便于快速确认是否可分配。</p>
+                </div>
+                <span class="tag">阅读方式</span>
+            </div>
+            <div class="info-grid">
+                <div class="info-tile accent-soft">
+                    <div class="summary-label">容量</div>
+                    <div class="metric-note">看房间理论可住人数，与床位清单是否一致。</div>
+                </div>
+                <div class="info-tile">
+                    <div class="summary-label">类别</div>
+                    <div class="metric-note">决定这间房主要承接哪类人员。</div>
+                </div>
+                <div class="info-tile warn-soft">
+                    <div class="summary-label">性别策略</div>
+                    <div class="metric-note">决定房间能否承接对应性别人员，影响自动分配。</div>
+                </div>
+            </div>
+            <div class="callout info mt-16">
+                <span th:text="${#lists.isEmpty(rooms) ? '当前还没有房间，建议先创建房间并初始化床位。' : '当前可直接在下方卡片中检查每个房间的容量、类别、性别策略与床位清单。'}">说明</span>
+            </div>
+        </section>
     </section>
 
     <section class="card">
-        <h2>房间列表</h2>
-        <div th:if="${#lists.isEmpty(rooms)}">暂无房间数据</div>
-        <div th:each="room : ${rooms}" class="item-card">
-            <form method="post" th:action="@{|/rooms/${room.id}/update|}" class="form-grid compact">
-                <select name="eventId" required>
-                    <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == room.event.id}"></option>
-                </select>
-                <input name="roomNo" th:value="${room.roomNo}" required>
-                <input name="roomName" th:value="${room.roomName}" required>
-                <input type="number" min="1" name="capacity" th:value="${room.capacity}" required>
-                <select name="category">
-                    <option th:each="category : ${categories}" th:value="${category}" th:text="${category}" th:selected="${category == room.category}"></option>
-                </select>
-                <select name="genderPolicy">
-                    <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy}" th:selected="${policy == room.genderPolicy}"></option>
-                </select>
-                <button type="submit">保存房间</button>
-            </form>
-            <div class="inline-meta">
-                床位：
-                <span th:each="bed : ${bedMap[room.id]}" class="tag" th:text="${bed.bedNo}"></span>
+        <div class="section-head">
+            <div>
+                <h2>房间列表</h2>
+                <p>每张卡片同时展示房间边界、配置摘要、床位清单和操作入口，方便集中维护。</p>
             </div>
-            <div class="actions">
-                <form method="post" th:action="@{|/rooms/${room.id}/reinit-beds|}">
-                    <input type="hidden" name="capacity" th:value="${room.capacity}">
-                    <button type="submit">按当前容量重建床位</button>
+            <span class="tag">房间明细</span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(rooms)}" class="empty-state">
+            <strong>暂无房间数据</strong>
+            <div class="empty-copy">请先创建房间，系统才会生成床位并支持住宿分配。</div>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(rooms)}" class="card-stack">
+            <div th:each="room : ${rooms}" class="item-card" th:with="beds=${bedMap[room.id]}">
+                <div class="spread">
+                    <div>
+                        <strong th:text="${room.roomNo + ' / ' + room.roomName}">房间</strong>
+                        <div class="inline-meta">活动：<span th:text="${room.event.name}">活动</span></div>
+                    </div>
+                    <span class="status-pill info">容量 <span th:text="${room.capacity}"></span></span>
+                </div>
+
+                <div class="metric-strip">
+                    <div class="info-tile">
+                        <div class="summary-label">所属活动</div>
+                        <div class="metric-note" th:text="${room.event.name}">活动</div>
+                    </div>
+                    <div class="info-tile accent-soft">
+                        <div class="summary-label">房间类别</div>
+                        <div class="metric-note" th:text="${room.category.label}">类别</div>
+                    </div>
+                    <div class="info-tile warn-soft">
+                        <div class="summary-label">性别策略</div>
+                        <div class="metric-note" th:text="${room.genderPolicy.label}">策略</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">容量</div>
+                        <div class="metric-note" th:text="${room.capacity + ' 个床位'}">2 个床位</div>
+                    </div>
+                    <div class="info-tile">
+                        <div class="summary-label">已配置床位</div>
+                        <div class="metric-note" th:text="${beds == null ? 0 : #lists.size(beds)}">0</div>
+                    </div>
+                </div>
+
+                <form method="post" th:action="@{|/rooms/${room.id}/update|}" class="form-grid compact">
+                    <select name="eventId" required>
+                        <option th:each="event : ${events}" th:value="${event.id}" th:text="${event.name}" th:selected="${event.id == room.event.id}"></option>
+                    </select>
+                    <input name="roomNo" th:value="${room.roomNo}" required>
+                    <input name="roomName" th:value="${room.roomName}" required>
+                    <input type="number" min="1" name="capacity" th:value="${room.capacity}" required>
+                    <select name="category" required>
+                        <option th:each="category : ${categories}" th:value="${category}" th:text="${category.label}" th:selected="${category == room.category}"></option>
+                    </select>
+                    <select name="genderPolicy" required>
+                        <option th:each="policy : ${policies}" th:value="${policy}" th:text="${policy.label}" th:selected="${policy == room.genderPolicy}"></option>
+                    </select>
+                    <button type="submit">保存房间</button>
                 </form>
-                <form method="post" th:action="@{|/rooms/${room.id}/delete|}" onsubmit="return confirm('确认删除该房间？');">
-                    <button type="submit" class="danger">删除房间</button>
-                </form>
+
+                <div class="callout info">
+                    <span>房间规则摘要：</span>
+                    <strong th:text="${room.category.label}">类别</strong>
+                    <span>类别 · </span>
+                    <strong th:text="${room.genderPolicy.label}">策略</strong>
+                    <span>性别策略 · 当前配置 </span>
+                    <strong th:text="${beds == null ? 0 : #lists.size(beds)}">0</strong>
+                    <span> / </span>
+                    <strong th:text="${room.capacity}">0</strong>
+                    <span> 个床位。</span>
+                </div>
+
+                <div>
+                    <div class="spread">
+                        <div>
+                            <h3>床位列表</h3>
+                            <div class="inline-meta">逐个确认床位是否已初始化，避免容量与实际库存不一致。</div>
+                        </div>
+                        <span class="tag" th:text="${beds == null || #lists.isEmpty(beds) ? '暂无床位' : '已配置 ' + #lists.size(beds) + ' 个床位'}">床位状态</span>
+                    </div>
+                    <div th:if="${beds == null || #lists.isEmpty(beds)}" class="empty-state mt-16">
+                        <strong>当前未配置床位</strong>
+                        <div class="empty-copy">请按当前容量重建床位，或检查该房间是否暂不参与住宿安排。</div>
+                    </div>
+                    <div th:if="${beds != null && !#lists.isEmpty(beds)}" class="bed-list mt-16">
+                        <span th:each="bed : ${beds}" class="bed-tag">
+                            <strong th:text="${bed.bedNo}">B1</strong>
+                            <span class="bed-meta">可用于该房间当前规则下的住宿分配</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <form method="post" th:action="@{|/rooms/${room.id}/reinit-beds|}">
+                        <input type="hidden" name="capacity" th:value="${room.capacity}">
+                        <button type="submit" class="btn-secondary">按当前容量重建床位</button>
+                    </form>
+                    <form method="post" th:action="@{|/rooms/${room.id}/delete|}" onsubmit="return confirm('确认删除该房间？');">
+                        <button type="submit" class="danger">删除房间</button>
+                    </form>
+                </div>
             </div>
         </div>
     </section>
